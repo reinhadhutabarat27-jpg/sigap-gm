@@ -6,9 +6,9 @@ Aplikasi lapangan untuk mencatat gangguan kWh meter, verifikasi Pengawas, penuga
 
 | | |
 |---|---|
-| Aplikasi web | `https://<akun>.github.io/<repo>/` (setelah GitHub Pages aktif) |
-| Halaman unduhan | `https://<akun>.github.io/<repo>/download/` |
-| APK Android | `https://<akun>.github.io/<repo>/download/SIGAP-GM-v2.0.0.apk` |
+| Aplikasi web | https://reinhadhutabarat27-jpg.github.io/sigap-gm/ (setelah GitHub Pages aktif) |
+| Halaman unduhan | https://reinhadhutabarat27-jpg.github.io/sigap-gm/download/ |
+| APK Android | https://reinhadhutabarat27-jpg.github.io/sigap-gm/download/SIGAP-GM-v2.0.0.apk |
 | Video panduan | `web/video/panduan-sigap-gm.mp4` (suara Bahasa Indonesia, ±3 menit) |
 
 ## Masuk tanpa akun
@@ -54,7 +54,7 @@ tools/      make_demo_data.py — pembuat data demo
 ```
 
 ## Meng-online-kan (gratis, tanpa server)
-- **GitHub Pages**: repositori publik → Settings → Pages → Source: *Deploy from a branch* → `gh-pages` / root. Isi cabang `gh-pages` = isi folder `web/`.
+- **GitHub Pages**: repositori publik → Settings → Pages → Source: *Deploy from a branch* → `main` / `/docs`. Folder `docs/` = salinan folder `web/`.
 - **Netlify Drop**: buka https://app.netlify.com/drop → seret folder `web/`.
 
 GPS & kamera hanya diizinkan browser pada alamat **https** (atau localhost).

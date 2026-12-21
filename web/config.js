@@ -11,7 +11,7 @@ self.SIGAP_CONFIG = {
   OWNER_EMAIL: "",
   UNIT: "UP3 MEDAN UTARA",
   GUEST_MODE: true,
-  SOURCE_URL: "",
-  WEB_URL: "",
-  APK_URL: ""
+  SOURCE_URL: "https://github.com/reinhadhutabarat27-jpg/sigap-gm",
+  WEB_URL: "https://reinhadhutabarat27-jpg.github.io/sigap-gm/",
+  APK_URL: "https://reinhadhutabarat27-jpg.github.io/sigap-gm/download/SIGAP-GM-v2.0.0.apk"
 };
