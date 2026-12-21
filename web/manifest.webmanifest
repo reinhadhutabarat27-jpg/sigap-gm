@@ -1,0 +1,58 @@
+{
+  "name": "SIGAP-GM — Sistem Informasi Gangguan & Penanganan Meter",
+  "short_name": "SIGAP-GM",
+  "description": "Aplikasi open source untuk entri gangguan kWh meter, verifikasi, penugasan & pemeliharaan — bisa offline, tanpa akun Google.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#071124",
+  "theme_color": "#071124",
+  "lang": "id",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "id": "./",
+  "categories": [
+    "business",
+    "productivity",
+    "utilities"
+  ],
+  "shortcuts": [
+    {
+      "name": "Entri Gangguan",
+      "url": "./index.html#entri",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Panduan",
+      "url": "./index.html#panduan",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    }
+  ]
+}

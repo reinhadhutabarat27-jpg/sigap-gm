@@ -1,0 +1,5 @@
+android/build/
+android/x.apk
+*.keystore.bak
+.DS_Store
+private/
