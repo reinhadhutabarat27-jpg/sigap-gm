@@ -3,3 +3,4 @@ android/x.apk
 *.keystore.bak
 .DS_Store
 private/
+docs/_stage*

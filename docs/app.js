@@ -8,12 +8,13 @@ const ICON = {
   riwayat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 109-9 9 9 0 00-7 3.3"/><path d="M3 4v4h4M12 7v5l3 2"/></svg>',
   pelanggan: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg>',
   help: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 015 .5c0 1.7-2.5 2-2.5 4M12 17h.01"/></svg>',
+  analitik: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 15l4-5 3 3 5-7"/><circle cx="19" cy="6" r="1.5"/></svg>',
   more: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>'
 };
 const NAVS = {
   yantek: [['dash', 'Dasbor'], ['entri', 'Entri'], ['riwayat', 'Riwayat'], ['pelanggan', 'Pelanggan'], ['more', 'Akun']],
   harmet: [['dash', 'Dasbor'], ['tugas', 'Tugas'], ['riwayat', 'Riwayat'], ['pelanggan', 'Pelanggan'], ['more', 'Akun']],
-  pengawas: [['dash', 'Dasbor'], ['verif', 'Verifikasi'], ['entri', 'Entri'], ['tugas', 'Harmet'], ['riwayat', 'Riwayat'], ['more', 'Lainnya']]
+  pengawas: [['dash', 'Dasbor'], ['analitik', 'Analitik'], ['verif', 'Verifikasi'], ['entri', 'Entri'], ['tugas', 'Harmet'], ['riwayat', 'Riwayat'], ['more', 'Lainnya']]
 };
 
 const UI = {
@@ -34,7 +35,7 @@ const UI = {
   go(v, arg) { this.view = v; this.arg = arg; LS.set('lastView', v); this.render(); window.scrollTo(0, 0); },
   rerender() { this.render(true); },
   render(keep) {
-    const allowed = NAVS[AUTH.role()].map(n => n[0]).concat(['pelanggan', 'users', 'settings', 'panduan', 'backup']);
+    const allowed = NAVS[AUTH.role()].map(n => n[0]).concat(['pelanggan', 'users', 'settings', 'panduan', 'backup', 'analitik']);
     if (!allowed.includes(this.view)) this.view = 'dash';
     this.charts.forEach(c => { try { c.destroy(); } catch (e) { } }); this.charts = [];
     $$('#nav button').forEach(b => b.classList.toggle('act', b.dataset.v === this.view || ['users', 'settings', 'panduan', 'backup'].includes(this.view) && b.dataset.v === 'more'));
@@ -43,7 +44,7 @@ const UI = {
   },
   buildNav() {
     const role = AUTH.role();
-    $('#nav').innerHTML = NAVS[role].map(([v, l]) => `<button data-v="${v}" aria-label="${l}">${ICON[v === 'verif' ? 'verif' : v]}<span>${l}</span><span class="bdg hide" data-b="${v}"></span></button>`).join('');
+    $('#nav').className = 'nav n' + NAVS[role].length; $('#nav').innerHTML = NAVS[role].map(([v, l]) => `<button data-v="${v}" aria-label="${l}">${ICON[v === 'verif' ? 'verif' : v]}<span>${l}</span><span class="bdg hide" data-b="${v}"></span></button>`).join('');
     $$('#nav button').forEach(b => b.onclick = () => this.go(b.dataset.v));
     const me = AUTH.me;
     $('#userTxt').textContent = (AUTH.isGuest() ? 'Tamu' : me.username) + (AUTH.isSup() && role !== 'pengawas' ? ' · ' + ROLE_NAME[role] : '');
@@ -114,7 +115,7 @@ VIEWS.dash = async () => {
    <div class="card"><h3 style="font-size:16px">Rekap per Jenis Gangguan</h3><div class="chartbox"><canvas id="chJ"></canvas></div></div>
    <div class="card"><h3 style="font-size:16px">Persentase Status Penanganan</h3><div class="chartbox"><canvas id="chS"></canvas></div></div>
   </div>
-  ${AUTH.isSup() && role === 'pengawas' ? `<div class="card" style="margin-top:12px" id="probCard"><h3 style="font-size:16px">Analitik Probabilistik — Rasio Gangguan per Merek Meter</h3><p class="muted small" style="margin:4px 0 10px">Laju gangguan per 10.000 meter terpasang (populasi dari database DIL yang dimuat) dengan interval kepercayaan Wilson 95%. Batang terang = estimasi, bayangan = rentang ketidakpastian.</p><div class="prob" id="prob"></div><div class="row small muted" style="margin-top:10px" id="probMeta"></div></div>` : ''}
+  ${AUTH.isSup() && role === 'pengawas' ? `<div class="card" style="margin-top:12px" id="probCard"><h3 style="font-size:16px">Analitik Probabilistik — Rasio Gangguan per Merek Meter</h3><p class="muted small" style="margin:4px 0 10px">Laju gangguan per 10.000 meter terpasang (populasi dari database DIL yang dimuat) dengan interval kepercayaan Wilson 95%. Batang terang = estimasi, bayangan = rentang ketidakpastian.</p><div class="prob" id="prob"></div><div class="row small muted" style="margin-top:10px" id="probMeta"></div><div style="margin-top:10px"><button class="btn sm pri" id="goAn">Buka Analitik Lengkap →</button></div></div>` : ''}
   <div class="card" style="margin-top:12px"><div class="row"><h3 style="font-size:16px" class="grow">Peta Sebaran Gangguan</h3><span class="muted small" id="mapInfo"></span></div><div id="map" class="mapbox"><div class="empty" style="border:0">Peta memerlukan koneksi internet (OpenStreetMap). <button class="btn sm" id="mapLoad">Tampilkan peta</button></div></div></div>
   <div class="ph" style="margin-top:18px"><div><h2 style="font-size:19px">Data Masuk Terbaru</h2></div><button class="btn sm" id="dAll">Lihat semua</button></div>
   <div class="list" id="recent">${L.slice(0, 8).map(itemHTML).join('') || '<div class="empty">Belum ada data. Tekan <b>Simulasi 5 Data Masuk</b> untuk mencoba alur lengkap.</div>'}</div>`;
@@ -133,7 +134,7 @@ VIEWS.dash = async () => {
   try {
     if (!self.Chart) await CUST.loadScript('lib/chart.min.js');
     if (UI.view !== 'dash') return;
-    Chart.defaults.color = '#c7d6f5'; Chart.defaults.borderColor = 'rgba(80,110,170,.25)'; Chart.defaults.font.family = '"Segoe UI",Roboto,Arial,sans-serif';
+    chartTheme();
     const jc = JENIS.map(j => [j, L.filter(e => e.jenis === j).length]).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]);
     const cj = $('#chJ'), cs = $('#chS'); if (!cj || !cs) return;
     UI.charts.push(new Chart(cj, { type: 'bar', data: { labels: jc.length ? jc.map(x => x[0]) : ['Belum ada data'], datasets: [{ data: jc.length ? jc.map(x => x[1]) : [0], backgroundColor: '#22d3ee', borderRadius: 6 }] }, options: { indexAxis: 'y', maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { ticks: { precision: 0 } } } } }));
@@ -141,7 +142,7 @@ VIEWS.dash = async () => {
     const sv = sts.map(s => cnt(s)); const tot = sv.reduce((a, b) => a + b, 0);
     UI.charts.push(new Chart(cs, { type: 'doughnut', data: { labels: sts.map((s, i) => `${s} (${tot ? Math.round(sv[i] / tot * 100) : 0}%)`), datasets: [{ data: tot ? sv : [1], backgroundColor: tot ? col : ['#1f3a70'], borderWidth: 0 }] }, options: { maintainAspectRatio: false, cutout: '62%', plugins: { legend: { position: innerWidth < 700 ? 'bottom' : 'right', labels: { boxWidth: 12 } }, tooltip: { enabled: !!tot } } } }));
   } catch (e) { console.warn(e); }
-  if ($('#prob')) renderProb(L);
+  if ($('#prob')) { renderProb(L); $('#goAn').onclick = () => UI.go('analitik'); }
 };
 function wilson(k, n, z = 1.96) { if (!n) return [0, 0, 0]; const p = k / n, d = 1 + z * z / n, c = p + z * z / (2 * n), m = z * Math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)); return [p, Math.max(0, (c - m) / d), (c + m) / d]; }
 function renderProb(L) {
@@ -154,6 +155,105 @@ function renderProb(L) {
   const hrs = done.map(e => (e.selesaiAt - e.createdAt) / 36e5).sort((a, b) => a - b);
   const med = hrs.length ? hrs[Math.floor(hrs.length / 2)] : null; const sla = hrs.length ? hrs.filter(h => h <= 24).length / hrs.length : null;
   $('#probMeta').innerHTML = `<span class="chip">Median penyelesaian: <b>${med == null ? '—' : med.toFixed(1).replace('.', ',') + ' jam'}</b></span><span class="chip">Selesai ≤ 24 jam: <b>${sla == null ? '—' : Math.round(sla * 100) + '%'}</b></span><span class="chip">Populasi DB: <b>${fmtN(CUST.total())}</b> meter</span>`;
+}
+
+
+/* ---------- ANALITIK (v2.1) ---------- */
+const pct = (v, d = 0) => (v * 100).toFixed(d).replace('.', ',') + '%';
+const per10k = v => (v * 1e4).toFixed(2).replace('.', ',');
+VIEWS.analitik = async () => {
+  const all = await ENT.all(); const per = LS.get('anPer', 'd30'); const sf = LS.get('anSec', 'kec');
+  const cut = { d7: Date.now() - 7 * 864e5, d30: Date.now() - 30 * 864e5, d90: Date.now() - 90 * 864e5, all: 0 }[per] || 0;
+  const L = ENT.scope(all).filter(e => !e.deleted && e.createdAt >= cut); const F = L.filter(AN.fault);
+  NLP.train(ENT.scope(all));
+  const pop = CUST.total(); const R = STAT.rate(F.length, Math.max(1, pop)); const T = AN.trend(ENT.scope(all), 30); const fc7 = T.H.fc.reduce((a, b) => a + b, 0);
+  const K = AN.sla(L); const S = AN.sectors(L, sf); const hot = S.rows.filter(r => r.flag === 'HOTSPOT').length;
+  const agree = L.filter(e => e.ai && e.ai.jenis); const acc = agree.length ? agree.filter(e => e.ai.jenis === e.jenis).length / agree.length : null;
+  const perCtl = `<div class="seg" role="group" aria-label="Periode">${[['d7', '7 hari'], ['d30', '30 hari'], ['d90', '90 hari'], ['all', 'Semua']].map(([k, l]) => `<button class="${per === k ? 'on' : ''}" data-aper="${k}">${l}</button>`).join('')}</div>`;
+  const ki = (ic, c, lb, v, sub) => `<div class="kpi kx" style="--c:${c}"><i class="ki">${ic}</i><span>${lb}</span><b>${v}</b>${sub ? `<small>${sub}</small>` : ''}</div>`;
+  $('#main').innerHTML = `
+  ${UI.ph('Analitik Probabilistik & Sektor', `Model statistik Bayesian · dihitung di perangkat · ${fmtN(L.length)} tiket · populasi ${fmtN(pop)} meter`, perCtl + '<button class="btn sm" id="anPrint">Cetak / PDF</button>')}
+  ${L.length < 8 ? `<div class="infobox" style="margin:0 0 12px">Data masih sedikit (${L.length} tiket) sehingga interval ketidakpastian lebar. <button class="btn sm" id="anDemo">Buat 40 data contoh untuk analitik</button></div>` : ''}
+  <div class="kpis">
+   ${ki('⚡', '#ef4444', 'Gangguan (periode)', fmtN(F.length), `${fmtN(L.length - F.length)} normal/akses`)}
+   ${ki('∑', '#22d3ee', 'Laju gangguan', per10k(R.p) + ' <em>/10rb</em>', `IK 95%: ${per10k(R.lo)}–${per10k(R.hi)}`)}
+   ${ki('↗', '#a78bfa', 'Prakiraan 7 hari', fmtN(Math.round(fc7)), 'model Holt (tren)')}
+   ${ki('⏱', '#22c55e', 'P(selesai ≤ 24 jam)', K.n ? pct(K.at(24)) : '—', K.med != null ? `median ${K.med.toFixed(1).replace('.', ',')} jam` : 'Kaplan–Meier')}
+   ${ki('◎', '#f59e0b', 'Sektor hotspot', fmtN(hot), 'uji Poisson p < 0,01')}
+   ${ki('🧠', '#38bdf8', 'Akurasi NLP', acc == null ? '—' : pct(acc), `${fmtN(NLP.model ? NLP.model.n : 0)} catatan dipelajari`)}
+  </div>
+  <div class="grid g2" style="margin-top:12px">
+   <div class="card"><h3 class="ct">Tren Harian & Prakiraan 7 Hari</h3><p class="muted small cs">Holt exponential smoothing dengan pita prediksi 95%.</p><div class="chartbox"><canvas id="anTr"></canvas></div></div>
+   <div class="card"><h3 class="ct">Peluang Tiket Selesai (Kaplan–Meier)</h3><p class="muted small cs">Tiket yang masih terbuka dihitung sebagai data tersensor.</p><div class="chartbox"><canvas id="anKm"></canvas></div>
+    <div class="row small" style="margin-top:8px">${[24, 48, 72].map(h => `<span class="chip">≤ ${h} jam: <b>${K.n ? pct(K.at(h)) : '—'}</b></span>`).join('')}</div></div>
+  </div>
+  <div class="card" style="margin-top:12px"><div class="row"><h3 class="ct grow">Analitik Sektor — Deteksi Hotspot</h3><div class="seg" role="group" aria-label="Sektor">${[['ulp', 'ULP'], ['kec', 'Kecamatan'], ['kel', 'Kelurahan'], ['gardu', 'Gardu']].map(([k, l]) => `<button class="${sf === k ? 'on' : ''}" data-sec="${k}">${l}</button>`).join('')}</div></div>
+   <p class="muted small cs">Jumlah gangguan dibanding nilai harapan (proporsional populasi meter). Risiko relatif (RR) &gt; 1 = lebih rawan. p-value dari uji Poisson satu sisi; laju disusutkan dengan empirical-Bayes agar sektor kecil tidak menyesatkan.</p>
+   <div class="tblw"><table class="tbl"><thead><tr><th>Sektor</th><th>Gangguan</th><th>Populasi</th><th>Harapan</th><th>RR</th><th>Laju EB /10rb</th><th>p-value</th><th>Status</th></tr></thead><tbody>
+   ${S.rows.slice(0, 15).map(r => `<tr><td><b>${esc(titleCase(r.k))}</b></td><td>${r.x}</td><td>${r.n ? fmtN(r.n) : '—'}</td><td>${r.E.toFixed(1).replace('.', ',')}</td><td><span class="rr" style="--w:${Math.round(Math.min(60, r.rr * 15))}px;--rc:${r.rr >= 2 ? '#ef4444' : r.rr >= 1.25 ? '#f59e0b' : '#22c55e'}">${r.rr.toFixed(2).replace('.', ',')}</span></td><td>${r.eb != null ? per10k(r.eb) : '—'}</td><td>${r.pv < 0.001 ? '&lt;0,001' : r.pv.toFixed(3).replace('.', ',')}</td><td><span class="badge ${r.flag === 'HOTSPOT' ? 'b-pend' : r.flag === 'WASPADA' ? 'b-baru' : 'b-sync'}">${r.flag}</span></td></tr>`).join('') || '<tr><td colspan="8" class="muted">Belum ada data gangguan pada periode ini.</td></tr>'}
+   </tbody></table></div></div>
+  <div class="grid g2" style="margin-top:12px">
+   <div class="card"><h3 class="ct">Risiko per Merek Meter (Bayesian)</h3><p class="muted small cs">Rata-rata posterior Beta (prior Jeffreys) + interval kredibel 95%, per 10.000 meter.</p><div class="prob wide" id="anBr"></div></div>
+   <div class="card"><h3 class="ct">Risiko per Usia Meter (Tahun Tera)</h3><p class="muted small cs">Meter tua umumnya lebih rawan — diuji dari data Anda.</p><div class="prob wide" id="anAg"></div></div>
+  </div>
+  <div class="card" style="margin-top:12px"><h3 class="ct">Uji Mesin NLP Bahasa Indonesia</h3><p class="muted small cs">Tulis catatan lapangan bebas (boleh singkatan: <i>tdk, gk, blm, konslet</i>). Mesin mengenali jenis gangguan, tingkat urgensi K3, dan menyarankan tindakan Harmet. Model Naive Bayes belajar otomatis dari catatan yang sudah diverifikasi.</p>
+   <textarea class="in" id="anNlp" rows="2" placeholder="Contoh: kwh tdk nyala, terminal bau hangus ada percikan api">kwh tdk nyala, terminal bau hangus ada percikan api</textarea><div id="anNlpOut"></div></div>`;
+  $$('[data-aper]').forEach(b => b.onclick = () => { LS.set('anPer', b.dataset.aper); UI.rerender(); });
+  $$('[data-sec]').forEach(b => b.onclick = () => { LS.set('anSec', b.dataset.sec); UI.rerender(); });
+  $('#anPrint').onclick = () => print();
+  $('#anDemo') && ($('#anDemo').onclick = () => simulateHistory(40));
+  const barList = (rows, lab) => { const mx = Math.max(...rows.map(r => r.hi), 1e-9); return rows.length ? rows.map(r => `<div class="pr"><b>${esc(lab(r))}</b><div class="tr"><u style="left:${r.lo / mx * 100}%;width:${(r.hi - r.lo) / mx * 100}%"></u><i style="width:${r.p / mx * 100}%"></i></div><span>${per10k(r.p)} <span class="muted">(${r.k}/${fmtN(r.n)})${r.rr ? ' · RR ' + r.rr.toFixed(1).replace('.', ',') : ''}</span></span></div>`).join('') : '<div class="muted small">Belum cukup data.</div>'; };
+  $('#anBr').innerHTML = barList(AN.brands(L).slice(0, 8), r => r.m);
+  $('#anAg').innerHTML = barList(AN.ages(L).filter(r => r.n), r => r.label);
+  const nl = () => $('#anNlpOut').innerHTML = nlpHTML(NLP.analyze($('#anNlp').value), true); $('#anNlp').oninput = nl; nl();
+  try {
+    if (!self.Chart) await CUST.loadScript('lib/chart.min.js'); if (UI.view !== 'analitik') return; chartTheme();
+    const labs = T.labels.concat(T.fl), n = T.y.length, pad = Array(n - 1).fill(null);
+    UI.charts.push(new Chart($('#anTr'), { type: 'line', data: { labels: labs, datasets: [
+      { label: 'Aktual', data: T.y, borderColor: '#22d3ee', backgroundColor: 'rgba(34,211,238,.15)', fill: true, tension: .3, pointRadius: 2 },
+      { label: 'Prakiraan', data: pad.concat([T.y[n - 1]], T.H.fc), borderColor: '#a78bfa', borderDash: [6, 4], tension: .3, pointRadius: 2 },
+      { label: 'Batas atas 95%', data: pad.concat([T.y[n - 1]], T.H.hi), borderColor: 'transparent', backgroundColor: 'rgba(167,139,250,.18)', fill: '+1', pointRadius: 0 },
+      { label: 'Batas bawah 95%', data: pad.concat([T.y[n - 1]], T.H.lo), borderColor: 'transparent', pointRadius: 0, fill: false }] },
+      options: { maintainAspectRatio: false, plugins: { legend: { labels: { boxWidth: 12, filter: i => i.datasetIndex < 2 } } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } }, x: { ticks: { maxTicksLimit: 8 } } } } }));
+    const st = K.steps.map(([t, s]) => ({ x: t, y: 1 - s })); if (st.length) st.push({ x: Math.max(72, st[st.length - 1].x), y: st[st.length - 1].y });
+    UI.charts.push(new Chart($('#anKm'), { type: 'line', data: { datasets: [{ label: 'P(selesai)', data: st, stepped: true, borderColor: '#22c55e', backgroundColor: 'rgba(34,197,94,.15)', fill: true, pointRadius: 0 }] }, options: { maintainAspectRatio: false, parsing: true, plugins: { legend: { display: false } }, scales: { x: { type: 'linear', min: 0, max: Math.max(72, ...st.map(p => p.x)), title: { display: true, text: 'jam sejak entri' } }, y: { min: 0, max: 1, ticks: { callback: v => Math.round(v * 100) + '%' } } } } }));
+  } catch (e) { console.warn(e); }
+};
+function chartTheme() { const lt = document.documentElement.dataset.theme === 'light'; Chart.defaults.color = lt ? '#334155' : '#c7d6f5'; Chart.defaults.borderColor = lt ? 'rgba(100,116,139,.22)' : 'rgba(80,110,170,.25)'; Chart.defaults.font.family = '"Segoe UI",Roboto,Arial,sans-serif'; }
+function nlpHTML(s, full) {
+  if (!s) return '<div class="muted small" style="margin-top:8px">Belum ada kata kunci yang dikenali.</div>';
+  const uc = { TINGGI: 'b-pend', SEDANG: 'b-baru', RENDAH: 'b-sync' }[s.urgency];
+  const bar = (l, p, on) => `<div class="nb${on ? ' on' : ''}"><span>${esc(l)}</span><i><u style="width:${Math.round(p * 100)}%"></u></i><b>${Math.round(p * 100)}%</b></div>`;
+  return `<div class="aibox nlp"><div class="row"><b class="grow">🧠 Saran NLP: ${esc(s.jenis)}</b><span class="badge ${uc}">Urgensi ${s.urgency}</span></div>
+   ${bar(s.jenis, s.p, true)}${s.alt.map(a => bar(a[0], a[1])).join('')}
+   ${s.keywords.length ? `<div class="small" style="margin-top:6px">Kata kunci: ${s.keywords.map(k => `<span class="tag">${esc(k)}</span>`).join(' ')}</div>` : ''}
+   ${s.urgency === 'TINGGI' ? `<div class="small" style="margin-top:6px;color:#fca5a5"><b>⚠ Potensi bahaya K3</b> (${s.urgentWords.map(esc).join(', ')}) — prioritaskan penanganan.</div>` : ''}
+   ${full ? `<div class="small" style="margin-top:6px"><b>Saran tindakan:</b><ol style="margin:4px 0 0;padding-left:20px">${s.actions.map(a => `<li>${esc(a)}</li>`).join('')}</ol></div>` : ''}
+   <div class="small muted" style="margin-top:4px">${s.usedNB ? `Aturan pakar + Naive Bayes (${fmtN(s.learned)} catatan)` : 'Aturan pakar + normalisasi bahasa'}</div></div>`;
+}
+/* data riwayat contoh (30 hari) agar analitik bisa dicoba — ditandai Simulasi */
+async function simulateHistory(N) {
+  const b = $('#anDemo'); if (b) { b.disabled = true; b.textContent = 'Membuat data…'; }
+  try {
+    const me = AUTH.me; const ulp = LS.get('ulpSel', me.ulp) === 'SEMUA' ? me.ulp : LS.get('ulpSel', me.ulp); const U = ulpBy(ulp);
+    let u = CUST.ulps[U.slug]; if (!u) u = await CUST.load(U.slug);
+    const users = await IDB.all('users'); const yt = users.find(x => x.role === 'yantek' && x.ulp === U.name) || me; const hm = users.find(x => x.role === 'harmet' && x.ulp === U.name);
+    const notes = [['Display blank', 'kwh tdk nyala sama sekali, layar gelap'], ['Display blank', 'display mati total sejak pagi'], ['Terminal terbakar', 'terminal gosong bau hangus'], ['Terminal terbakar', 'ada percikan api di terminal, kabel meleleh'], ['Relai lemah/rusak', 'listrik byar pet, relay bunyi klik klik'], ['Tombol rusak', 'keypad gk bisa ditekan, token tdk masuk'], ['Display error', 'muncul kode error periksa di layar'], ['Display minus', 'sisa kwh minus padahal sudah isi token'], ['MCB rusak', 'mcb jatuh terus tidak bisa dinaikkan'], ['Kabel/Jaringan putus', 'kabel sr putus kena dahan pohon'], ['Akses lokasi terkendala', 'pagar terkunci rumah kosong'], ['Tidak ada gangguan/Normal', 'setelah dicek meter normal berfungsi']];
+    // gardu "rawan" agar hotspot terlihat
+    const hotG = u.C.gardu[Math.floor(Math.random() * u.n)];
+    for (let i = 0; i < N; i++) {
+      let k = Math.floor(Math.random() * u.n); if (i % 4 === 0) { for (let t = 0; t < 400; t++) { const j = Math.floor(Math.random() * u.n); if (u.C.gardu[j] === hotG) { k = j; break; } } }
+      const c = CUST.rec(u, k); const [jenis, cat] = notes[Math.floor(Math.random() * notes.length)];
+      const t0 = Math.round(Date.now() - Math.random() * 29 * 864e5 - 3600e3); const g = GPS.sim([U.c[0] + (Math.random() - .5) * .04, U.c[1] + (Math.random() - .5) * .04]); g.at = t0;
+      const D = { cust: c, gps: g, jenis, kunj: jenis.startsWith('Akses') ? 'Rumah kosong / tidak ada orang' : 'Bertemu pelanggan', catatan: cat, hp: '', noGgn: '', foto: { before: null, ba: null } };
+      const e = await createEntry(D, yt, { sim: true, createdAt: t0, history: [{ at: t0, by: yt.username, act: 'Entri gangguan dibuat (simulasi riwayat)' }] });
+      const r = Math.random();
+      if (hm && r < 0.8) { e.status = ST.TUGAS; e.assignedTo = hm.username; e.assignedName = hm.nama; e.assignedAt = t0 + 1800e3; e.verifiedBy = me.username; e.verifiedAt = e.assignedAt;
+        if (r < 0.62) { const hrs = Math.min(-Math.log(1 - Math.random()) * 20 + 1, (Date.now() - t0) / 36e5); e.status = ST.SELESAI; e.selesaiAt = Math.round(t0 + hrs * 3600e3); e.h_byName = hm.nama; e.h_catatan = 'Perbaikan selesai (simulasi)'; e.history.push({ at: e.selesaiAt, by: hm.username, act: 'Selesai diperbaiki (simulasi)' }); }
+        await ENT.save(e); }
+    }
+    UI.toast(N + ' data riwayat simulasi dibuat', 'ok'); UI.refreshCounts(); UI.rerender();
+  } catch (e) { console.error(e); UI.toast('Gagal: ' + e.message, 'bad'); }
 }
 
 /* ---------- ENTRI YANTEK ---------- */
@@ -237,7 +337,7 @@ VIEWS.entri = async (arg) => {
   $('#eHp').value = F.hp || ''; $('#eNo').value = F.noGgn || ''; $('#eCat').value = F.catatan || '';
   $('#eHp').oninput = e => { F.hp = e.target.value; saveDraft(); };
   $('#eNo').oninput = e => { F.noGgn = e.target.value; saveDraft(); };
-  const ai = () => { const s = nlpSuggest(F.catatan); const box = $('#eAi'); if (!s) { box.innerHTML = ''; return; } box.innerHTML = `<div class="aibox"><b>Saran AI (NLP):</b> ${esc(s.jenis)} · keyakinan ${Math.round(s.p * 100)}%${s.alt.length ? `<br><span class="small">Alternatif: ${s.alt.map(a => esc(a[0]) + ' ' + Math.round(a[1] * 100) + '%').join(' · ')}</span>` : ''} ${F.jenis !== s.jenis ? '<button class="btn sm" id="eAiUse" style="margin-left:6px">Pakai saran</button>' : '<span class="badge b-sync">sesuai pilihan</span>'}</div>`; const u = $('#eAiUse'); if (u) u.onclick = () => { F.jenis = s.jenis; saveDraft(); selJ(); ai(); }; };
+  const ai = () => { const s = nlpSuggest(F.catatan); const box = $('#eAi'); if (!s) { box.innerHTML = ''; return; } box.innerHTML = nlpHTML(s, false) + `<div class="row" style="margin-top:6px">${F.jenis !== s.jenis ? '<button class="btn sm pri" id="eAiUse">Pakai saran: ' + esc(s.jenis) + '</button>' : '<span class="badge b-sync">✓ sesuai pilihan</span>'}</div>`; const u = $('#eAiUse'); if (u) u.onclick = () => { F.jenis = s.jenis; saveDraft(); selJ(); ai(); }; };
   let at; $('#eCat').oninput = e => { F.catatan = e.target.value; saveDraft(); clearTimeout(at); at = setTimeout(ai, 300); };
   selJ(); ai();
   // foto
@@ -280,10 +380,10 @@ async function createEntry(D, me, extra = {}) {
   const c = D.cust; const id = uid(); const now = Date.now();
   const e = { id, noTiket: ENT.newNo(c.ulp && ULPS.some(u => u.name === c.ulp) ? c.ulp : me.ulp), ulp: c.ulp && ULPS.some(u => u.name === c.ulp) ? c.ulp : me.ulp, createdAt: now, createdBy: me.username, createdByName: me.nama, createdRole: AUTH.role(),
     idpel: c.idpel, nokwh: c.nokwh || '', nama: c.nama || '', alamat: c.alamat || '', tarif: c.tarif || '', daya: c.daya || '', merek: c.merek || '', tahun: c.tahun || '', gardu: c.gardu || '', layanan: c.jenis || '', kel: c.kel || '', kec: c.kec || '', custSrc: c.src || 'DIL',
-    hp: (D.hp || '').trim(), noGangguan: (D.noGgn || '').trim(), statusKunjungan: D.kunj, jenis: D.jenis, catatan: (D.catatan || '').trim(), ai: nlpSuggest(D.catatan),
+    hp: (D.hp || '').trim(), noGangguan: (D.noGgn || '').trim(), statusKunjungan: D.kunj, jenis: D.jenis, catatan: (D.catatan || '').trim(), ai: (s => s ? { jenis: s.jenis, p: Math.round(s.p * 1000) / 1000, urgency: s.urgency } : null)(nlpSuggest(D.catatan)),
     lat: D.gps.lat, lon: D.gps.lon, acc: D.gps.acc, gpsSim: !!D.gps.sim, gpsAt: D.gps.at,
     status: ST.BARU, fotoBefore: null, fotoBA: null, history: [{ at: now, by: me.username, act: 'Entri gangguan dibuat' }], ...extra };
-  e.fotoBefore = await PHOTO.save(id, 'before', D.foto.before);
+  e.fotoBefore = D.foto.before ? await PHOTO.save(id, 'before', D.foto.before) : null;
   if (D.foto.ba) e.fotoBA = await PHOTO.save(id, 'ba', D.foto.ba);
   if (!(await IDB.get('coords', c.idpel))) await IDB.put('coords', { idpel: c.idpel, lat: e.lat, lon: e.lon, acc: e.acc, at: now, by: me.username, sim: e.gpsSim, dirty: true });
   await ENT.save(e);
@@ -360,7 +460,7 @@ async function harmetForm(id) {
   const before = await PHOTO.get(e.fotoBefore); const ba = await PHOTO.get(e.fotoBA);
   $('#main').innerHTML = `${UI.ph('Form Pemeliharaan Harmet', esc(e.noTiket), '<button class="btn sm" id="hBack">← Daftar tugas</button>')}
   <div class="step done"><h3><i>1</i>Tiket Gangguan dari Entri Yantek</h3>
-   <div class="row" style="align-items:flex-start"><div class="grow"><div class="kv"><dt>Pelanggan</dt><dd><b>${esc(e.nama)}</b><br>${esc(e.idpel)} · ${esc(e.nokwh)}</dd><dt>Alamat</dt><dd>${esc(e.alamat)}</dd><dt>Tarif/Daya</dt><dd>${esc(e.tarif)} / ${esc(e.daya)} VA · ${esc(e.merek)} ${esc(e.tahun)}</dd><dt>No. HP</dt><dd>${e.hp ? `<a href="tel:${esc(e.hp)}">${esc(e.hp)}</a>` : '-'}</dd><dt>Jenis</dt><dd><b>${esc(e.jenis)}</b></dd><dt>Kunjungan</dt><dd>${esc(e.statusKunjungan)}</dd><dt>Catatan Yantek</dt><dd>${esc(e.catatan || '-')}</dd><dt>GPS Yantek</dt><dd>${e.lat}, ${e.lon} (±${e.acc} m) · <a href="${mapsUrl(e.lat, e.lon)}" target="_blank" rel="noopener">Navigasi Maps</a></dd><dt>Dilaporkan</dt><dd>${fmtDT(e.createdAt)} · ${esc(e.createdByName)}</dd><dt>Ditugaskan</dt><dd>${fmtDT(e.assignedAt)} · ${esc(e.assignedName || '-')}</dd></div></div></div>
+   <div class="row" style="align-items:flex-start"><div class="grow"><div class="kv"><dt>Pelanggan</dt><dd><b>${esc(e.nama)}</b><br>${esc(e.idpel)} · ${esc(e.nokwh)}</dd><dt>Alamat</dt><dd>${esc(e.alamat)}</dd><dt>Tarif/Daya</dt><dd>${esc(e.tarif)} / ${esc(e.daya)} VA · ${esc(e.merek)} ${esc(e.tahun)}</dd><dt>No. HP</dt><dd>${e.hp ? `<a href="tel:${esc(e.hp)}">${esc(e.hp)}</a>` : '-'}</dd><dt>Jenis</dt><dd><b>${esc(e.jenis)}</b></dd><dt>Kunjungan</dt><dd>${esc(e.statusKunjungan)}</dd><dt>Catatan Yantek</dt><dd>${esc(e.catatan || '-')}</dd>${(() => { const s = NLP.analyze(e.catatan); return s ? `<dt>Analisis NLP</dt><dd>${esc(s.jenis)} (${Math.round(s.p * 100)}%) · urgensi <b>${s.urgency}</b><br><span class="small muted">Saran: ${s.actions.map(esc).join(' → ')}</span></dd>` : ''; })()}<dt>GPS Yantek</dt><dd>${e.lat}, ${e.lon} (±${e.acc} m) · <a href="${mapsUrl(e.lat, e.lon)}" target="_blank" rel="noopener">Navigasi Maps</a></dd><dt>Dilaporkan</dt><dd>${fmtDT(e.createdAt)} · ${esc(e.createdByName)}</dd><dt>Ditugaskan</dt><dd>${fmtDT(e.assignedAt)} · ${esc(e.assignedName || '-')}</dd></div></div></div>
    <div class="photos" style="margin-top:10px"><div class="pbox">${before ? `<img src="${before}" alt=""><span class="cap">Foto Before (Yantek)</span>` : 'Foto before belum tersedia'}</div>${ba ? `<div class="pbox"><img src="${ba}" alt=""><span class="cap">Foto BA Gangguan</span></div>` : ''}</div></div>
   <div class="step" id="h2"><h3><i>2</i>Koordinat GPS Verifikasi Lokasi</h3><div class="row"><button class="btn pri" id="hGps">Ambil GPS Perangkat</button><button class="btn" id="hGpsSim">Simulasi GPS</button></div><div id="hGpsOut"></div></div>
   <div class="step" id="h3"><h3><i>3</i>Status Perbaikan &amp; Catatan Tindakan</h3>
@@ -413,7 +513,7 @@ async function openDetail(id) {
   const pbox = (d, l) => d ? `<div class="pbox"><img src="${d}" alt=""><span class="cap">${l}</span></div>` : '';
   UI.modal(e.noTiket, `<div class="row" style="margin-bottom:8px">${UI.badge(e.status)}${UI.syncBadge(e)}${e.sim ? '<span class="badge b-sim">Simulasi</span>' : ''}${e.gpsSim ? '<span class="tag">GPS simulasi</span>' : ''}</div>
    <dl class="kv"><dt>Pelanggan</dt><dd><b>${esc(e.nama)}</b></dd><dt>IDPEL / Meter</dt><dd>${esc(e.idpel)} / ${esc(e.nokwh)}</dd><dt>Alamat</dt><dd>${esc(e.alamat)}</dd><dt>Tarif/Daya</dt><dd>${esc(e.tarif)} / ${esc(e.daya)} VA · ${esc(e.layanan)}</dd><dt>Merek/Tahun</dt><dd>${esc(e.merek)} / ${esc(e.tahun)}</dd><dt>No. HP</dt><dd>${esc(e.hp || '-')}</dd><dt>No. gangguan</dt><dd>${esc(e.noGangguan || '-')}</dd>
-   <dt>Jenis</dt><dd><b>${esc(e.jenis)}</b></dd><dt>Kunjungan</dt><dd>${esc(e.statusKunjungan)}</dd><dt>Catatan Yantek</dt><dd>${esc(e.catatan || '-')}</dd><dt>GPS Yantek</dt><dd>${e.lat}, ${e.lon} ±${e.acc} m · <a href="${mapsUrl(e.lat, e.lon)}" target="_blank" rel="noopener">Maps</a></dd><dt>Entri</dt><dd>${fmtDT(e.createdAt)} · ${esc(e.createdByName)}</dd>
+   <dt>Jenis</dt><dd><b>${esc(e.jenis)}</b></dd><dt>Kunjungan</dt><dd>${esc(e.statusKunjungan)}</dd><dt>Catatan Yantek</dt><dd>${esc(e.catatan || '-')}</dd>${(() => { const s = NLP.analyze(e.catatan); return s ? `<dt>Analisis NLP</dt><dd>${esc(s.jenis)} (${Math.round(s.p * 100)}%) · urgensi <b>${s.urgency}</b><br><span class="small muted">Saran: ${s.actions.map(esc).join(' → ')}</span></dd>` : ''; })()}<dt>GPS Yantek</dt><dd>${e.lat}, ${e.lon} ±${e.acc} m · <a href="${mapsUrl(e.lat, e.lon)}" target="_blank" rel="noopener">Maps</a></dd><dt>Entri</dt><dd>${fmtDT(e.createdAt)} · ${esc(e.createdByName)}</dd>
    <dt>Harmet</dt><dd>${esc(e.assignedName || '-')}${e.assignedAt ? ' · ' + fmtDT(e.assignedAt) : ''}</dd>${e.h_lat ? `<dt>GPS Harmet</dt><dd>${e.h_lat}, ${e.h_lon} ±${e.h_acc} m · <a href="${mapsUrl(e.h_lat, e.h_lon)}" target="_blank" rel="noopener">Maps</a> · selisih ${km(haversine(e.lat, e.lon, e.h_lat, e.h_lon))}</dd>` : ''}${e.h_catatan ? `<dt>Catatan Harmet</dt><dd>${esc(e.h_catatan)}</dd>` : ''}${e.meterBaru ? `<dt>Meter baru</dt><dd>${esc(e.meterBaru)}</dd>` : ''}<dt>Waktu selesai</dt><dd>${fmtDT(e.selesaiAt)}</dd></dl>
    <div class="photos" style="margin-top:12px">${pbox(ph.fotoBefore, 'Before (Yantek)')}${pbox(ph.fotoBA, 'BA Gangguan')}${pbox(ph.fotoAfter, 'After (Harmet)')}${pbox(ph.fotoBAH, 'BA Pemeliharaan')}</div>
    <h4 style="margin:14px 0 6px">Riwayat tiket</h4><div class="small">${(e.history || []).map(h => `<div>${fmtDT(h.at)} · <b>${esc(h.by)}</b> · ${esc(h.act)}</div>`).join('')}</div>
@@ -840,7 +940,8 @@ VIEWS.panduan = async () => {
   </div>
   <div class="card" style="margin-top:12px"><h3 style="font-size:16px">Pasang di HP &amp; komputer</h3><ul class="small guide"><li><b>Android (APK)</b>: unduh APK → buka → izinkan "Instal dari sumber ini" → izinkan Lokasi &amp; Kamera.</li><li><b>Android / Windows / Mac / Linux (Chrome atau Edge)</b>: buka alamat web → menu ⋮ → <b>Instal aplikasi</b>.</li><li><b>iPhone/iPad (Safari)</b>: Bagikan → <b>Tambah ke Layar Utama</b>.</li><li>Tanpa akun Google/Gmail dan tanpa akun lain — cukup buka tautan, lalu pilih <b>Masuk sebagai Tamu</b> atau akun petugas.</li></ul>
    <div class="row" style="margin-top:10px">${link(CFG.WEB_URL, 'Buka versi web')}${link(CFG.APK_URL, 'Unduh APK Android')}${link(CFG.SOURCE_URL, 'Kode sumber (open source)')}</div></div>
-  <div class="card" style="margin-top:12px"><h3 style="font-size:16px">Yang baru di v2.0.0</h3><ul class="small guide"><li>Mode Tamu — langsung pakai tanpa akun.</li><li>Peta sebaran gangguan, filter periode dasbor, tema terang/gelap.</li><li>Impor DIL dari Excel/CSV langsung di perangkat (data tidak diunggah).</li><li>Cadangkan &amp; pulihkan data, bagikan tiket ke WhatsApp.</li><li>Notifikasi versi baru, penanganan galat yang lebih aman, APK mendukung pilih file Excel/CSV.</li></ul></div>`;
+  <div class="card" style="margin-top:12px"><h3 style="font-size:16px">Yang baru di v2.1.0</h3><ul class="small guide"><li><b>Halaman Analitik</b>: laju gangguan Bayesian (interval kredibel 95%), risiko per merek &amp; usia meter, deteksi hotspot sektor (ULP/kecamatan/kelurahan/gardu, uji Poisson + empirical-Bayes), prakiraan 7 hari (Holt), peluang selesai Kaplan–Meier.</li><li><b>NLP Bahasa Indonesia baru</b>: normalisasi singkatan/slang (tdk, gk, blm, konslet), penanganan negasi, toleran salah ketik, Naive Bayes yang belajar dari data, deteksi urgensi K3 &amp; saran tindakan Harmet.</li><li>Tampilan lebih modern, video panduan Full HD dengan suara narasi Bahasa Indonesia baru.</li></ul></div>
+  <div class="card" style="margin-top:12px"><h3 style="font-size:16px">v2.0.0</h3><ul class="small guide"><li>Mode Tamu — langsung pakai tanpa akun.</li><li>Peta sebaran gangguan, filter periode dasbor, tema terang/gelap.</li><li>Impor DIL dari Excel/CSV langsung di perangkat (data tidak diunggah).</li><li>Cadangkan &amp; pulihkan data, bagikan tiket ke WhatsApp.</li><li>Notifikasi versi baru, penanganan galat yang lebih aman, APK mendukung pilih file Excel/CSV.</li></ul></div>`;
   const v = $('#pvid'); if (v) v.addEventListener('error', () => { $('#pvMsg').textContent = 'Video belum tersedia di perangkat ini — tonton di halaman unduhan.'; }, true);
 };
 
@@ -895,6 +996,7 @@ async function enterApp(bm, bb) {
   $('#btnSync').onclick = () => SYNC.run(false);
   $('#userChip').onclick = () => UI.go('more');
   $('#helpBtn').onclick = () => UI.go('panduan');
+  ENT.all().then(a => NLP.train(a)).catch(() => { });
   const hv = (location.hash || '').slice(1); UI.view = hv && VIEWS[hv] ? hv : LS.get('lastView', 'dash'); UI.render(); UI.refreshCounts(); SYNC.kick();
 }
 boot();
