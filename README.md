@@ -9,7 +9,7 @@ Aplikasi lapangan untuk mencatat gangguan kWh meter, verifikasi Pengawas, penuga
 | Aplikasi web | https://reinhadhutabarat27-jpg.github.io/sigap-gm/ (setelah GitHub Pages aktif) |
 | Halaman unduhan | https://reinhadhutabarat27-jpg.github.io/sigap-gm/download/ |
 | APK Android | https://reinhadhutabarat27-jpg.github.io/sigap-gm/download/SIGAP-GM-v2.0.0.apk |
-| Video panduan | `web/video/panduan-sigap-gm.mp4` (suara Bahasa Indonesia, ±3 menit) |
+| Video panduan | `docs/video/panduan-sigap-gm.mp4` (suara Bahasa Indonesia, ±3 menit) |
 
 ## Masuk tanpa akun
 Tekan **Masuk sebagai Tamu — tanpa akun**. Semua fitur bisa dicoba; data tersimpan di perangkat itu saja.
@@ -43,7 +43,7 @@ Akun petugas bawaan (segera ganti kata sandi lewat **Akun → Ganti Kata Sandi**
 
 ## Struktur
 ```
-web/        aplikasi web (PWA) — inilah yang di-online-kan
+docs/       aplikasi web (PWA) — dilayani GitHub Pages (main /docs)
   data/     paket pelanggan DEMO (fiktif); DIL asli diimpor di perangkat
   lib/      Chart.js, ExcelJS, fflate, Leaflet (tanpa CDN)
   video/    video panduan
@@ -54,8 +54,8 @@ tools/      make_demo_data.py — pembuat data demo
 ```
 
 ## Meng-online-kan (gratis, tanpa server)
-- **GitHub Pages**: repositori publik → Settings → Pages → Source: *Deploy from a branch* → `main` / `/docs`. Folder `docs/` = salinan folder `web/`.
-- **Netlify Drop**: buka https://app.netlify.com/drop → seret folder `web/`.
+- **GitHub Pages**: repositori publik → Settings → Pages → Source: *Deploy from a branch* → `main` / `/docs`.
+- **Netlify Drop**: buka https://app.netlify.com/drop → seret folder `docs/`.
 
 GPS & kamera hanya diizinkan browser pada alamat **https** (atau localhost).
 
@@ -64,7 +64,7 @@ Lihat petunjuk di kepala `server/Code.gs`. Pasang di akun Google **milik instans
 
 ## Membangun APK
 ```bash
-TOOLS=/path/ke/tools WWW=../web ./android/build.sh
+TOOLS=/path/ke/tools WWW=../docs ./android/build.sh
 ```
 Alat yang dibutuhkan tercantum di kepala `android/build.sh`. Kunci penanda tangan (`sigapgm.keystore`) **tidak** disertakan di repositori publik; simpan baik-baik, karena pembaruan APK harus ditandatangani dengan kunci yang sama.
 
