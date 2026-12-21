@@ -439,6 +439,16 @@ const SYNC = {
   busy: false, timer: null, lastMsg: '',
   url() { return (LS.get('serverUrl', null) ?? CFG.SERVER_URL ?? '').trim(); },
   key() { return (LS.get('syncKey', null) ?? CFG.SYNC_KEY ?? '').trim(); },
+  // Kode pengaturan: satu teks/tautan berisi URL server + kunci, agar perangkat lain cukup tempel/klik
+  code() { const j = JSON.stringify({ u: this.url(), k: this.key() }); return 'SIGAP1.' + btoa(unescape(encodeURIComponent(j))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); },
+  link() { return (CFG.WEB_URL || location.href.split('#')[0]) + '#sync=' + this.code(); },
+  applyCode(txt) {
+    const m = String(txt || '').match(/SIGAP1\.([A-Za-z0-9_-]+)/); if (!m) throw new Error('Kode pengaturan tidak dikenali');
+    let b = m[1].replace(/-/g, '+').replace(/_/g, '/'); while (b.length % 4) b += '=';
+    let o; try { o = JSON.parse(decodeURIComponent(escape(atob(b)))); } catch (x) { throw new Error('Kode pengaturan rusak/terpotong — salin ulang seluruhnya'); }
+    if (!o || !/^https:\/\/script\.google(usercontent)?\.com\//.test(o.u || '') || !o.k) throw new Error('Kode pengaturan tidak valid');
+    LS.set('serverUrl', o.u.trim()); LS.set('syncKey', String(o.k).trim()); LS.set('autoSync', true); LS.set('lastPull', 0); return o;
+  },
   device() { let d = LS.get('device', null); if (!d) { d = 'DEV-' + rnd4() + rnd4(); LS.set('device', d); } return d; },
   async call(body, ms = 45000) {
     const u = this.url(); if (!u) throw new Error('URL server sinkron belum diatur (Pengaturan).');

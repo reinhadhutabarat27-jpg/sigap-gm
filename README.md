@@ -33,6 +33,11 @@ Akun petugas bawaan (segera ganti kata sandi lewat **Akun → Ganti Kata Sandi**
 2. **Pengawas** — verifikasi → tugaskan ke Harmet (atau tutup bila normal) → dasbor, peta, Excel.
 3. **Harmet** — tiket → navigasi Maps → GPS verifikasi → status & tindakan → foto after & BA → simpan.
 
+## Yang baru di v2.3.0
+- **Server sinkron Google Drive** ditulis ulang (`server/Code.gs` v2.3): data semua perangkat terkumpul di Google Drive akun pemasang; lembar **Laporan** siap baca dengan tautan foto & lokasi Maps; foto per bulan; unggah ulang tidak membuat foto dobel; IDPEL berawalan nol aman; kunci sinkron acak (tidak ada di kode publik).
+- **Bagikan pengaturan** server ke perangkat lain dengan satu tautan atau kode — petugas tidak perlu mengetik URL/kunci.
+- Halaman Pengaturan menampilkan akun Google Drive tujuan, jumlah data di server, dan tautan folder.
+
 ## Yang baru di v2.2.0
 - **DIL sebagai database aplikasi**: ketik **IDPEL** atau **No. meter** → nama, alamat, tarif/daya, merek/tahun tera, gardu, kelurahan, kecamatan, kab/kota & jenis layanan **terisi otomatis**. Bila pelanggan ada di ULP lain, database ULP itu dibuka otomatis (±1 detik). **Koordinat tidak diambil dari database** — selalu dari GPS di lokasi pelanggan.
 - **Tidak ada di database** → form isian manual langsung terbuka; **semua kolom** bisa diisi dan disimpan (tersimpan di perangkat & ikut tersinkron).
@@ -85,8 +90,29 @@ tools/      make_demo_data.py — pembuat data demo
 
 GPS & kamera hanya diizinkan browser pada alamat **https** (atau localhost).
 
-## Sinkron antarperangkat (opsional)
-Lihat petunjuk di kepala `server/Code.gs`. Pasang di akun Google **milik instansi**, salin URL `/exec`, lalu isi di aplikasi (**Lainnya → Pengaturan & Sinkron**) atau di `web/config.js` (`SERVER_URL`).
+## Server sinkron Google Drive
+Semua data dari semua perangkat (entri gangguan, foto before/after/BA, pelanggan manual & koreksi DIL, koordinat, akun petugas) dikumpulkan ke **Google Drive akun pemasang server**, di folder **`SIGAP-GM Database`**:
+
+```
+SIGAP-GM Database/
+├── SIGAP-GM Database   (Google Sheets: lembar "Laporan" yang mudah dibaca + tabel data sinkron)
+└── Foto/2026-12/…      (foto JPG per bulan, ditautkan dari lembar Laporan)
+```
+
+Petugas **tidak perlu login Google**. Aplikasi hanya perlu URL server + kunci sinkron.
+
+**Pasang (sekali, ±5 menit, di komputer, login dengan akun Google tujuan penyimpanan):**
+1. Buka <https://script.google.com> → **Proyek baru** → hapus isinya → tempel seluruh [`server/Code.gs`](server/Code.gs) → **Simpan**.
+2. Pilih fungsi **`setup`** → **Jalankan** → **Tinjau izin** → pilih akun → *Lanjutan → Buka SIGAP-GM Server (tidak aman)* → **Izinkan**. (Peringatan ini wajar untuk skrip buatan sendiri.)
+3. Buka **Log eksekusi** → catat **KUNCI SINKRON** (contoh `SGM-1A2B…`).
+4. **Terapkan → Penerapan baru → Aplikasi web** · *Jalankan sebagai*: **Saya** · *Yang memiliki akses*: **Siapa saja** → **Terapkan** → salin URL yang berakhiran **`/exec`**.
+5. Di aplikasi (akun Pengawas): **Lainnya → Pengaturan & Sinkron** → tempel URL + kunci → **Simpan** → **Uji koneksi** (muncul email akun Google Drive tujuan).
+6. Tekan **Bagikan ke perangkat lain** → kirim *tautan* (untuk browser/Windows/iPhone) atau *kode* (tempel di APK Android: Pengaturan & Sinkron → Terapkan) ke petugas.
+
+Catatan:
+- Kunci dibuat acak oleh server dan **tidak** tersimpan di kode sumber publik. Ganti kapan saja dengan fungsi `gantiKunci`.
+- Memperbarui kode server: **Terapkan → Kelola penerapan → ✏️ → Versi baru** (URL tetap sama).
+- Batas gratis Google Apps Script cukup untuk ratusan petugas (lihat kuota Google).
 
 ## Membangun APK
 ```bash
