@@ -168,7 +168,9 @@ const CUST = {
   },
   rec(u, i) {
     const C = u.C, D = u.D;
-    return { idpel: C.idpel[i], nokwh: C.nokwh[i], nama: C.nama[i], alamat: C.alamat[i], merek: D['4'][C.merek[i]], tahun: C.tahun[i], tarif: D['6'][C.tarif[i]], daya: C.daya[i], kab: D['8'][C.kab[i]], kec: D['9'][C.kec[i]], kel: D['10'][C.kel[i]], gardu: D['11'][C.gardu[i]], jenis: D['12'][C.jenis[i]], ulp: u.head.ulp, src: 'DIL' };
+    const r = { idpel: C.idpel[i], nokwh: C.nokwh[i], nama: C.nama[i], alamat: C.alamat[i], merek: D['4'][C.merek[i]], tahun: C.tahun[i], tarif: D['6'][C.tarif[i]], daya: C.daya[i], kab: D['8'][C.kab[i]], kec: D['9'][C.kec[i]], kel: D['10'][C.kel[i]], gardu: D['11'][C.gardu[i]], jenis: D['12'][C.jenis[i]], ulp: u.head.ulp, src: 'DIL' };
+    const m = this.manual.get(r.idpel); // koreksi petugas menimpa data DIL
+    return m ? { ...r, ...m, dil: r, src: 'EDIT' } : r;
   },
   /* indeks efektif: paket bawaan, ditimpa paket hasil impor (tersimpan di IndexedDB) */
   async index() {
@@ -211,8 +213,10 @@ const CUST = {
   lookup(q) {
     const raw = String(q || '').trim(); if (!raw) return null;
     const d = raw.replace(/\D/g, '');
-    if (this.manual.has(raw)) return this.manual.get(raw);
-    for (const m of this.manual.values()) if (this.normK(m.nokwh) && this.normK(m.nokwh) === this.normK(raw)) return m;
+    if (!d) return null;
+    for (const u of Object.values(this.ulps)) { this.idx(u); if (u.mi.has(d)) return this.rec(u, u.mi.get(d)); }
+    if (this.manual.has(d)) return this.manual.get(d);
+    const k0 = this.normK(d); for (const m of this.manual.values()) if (k0 && this.normK(m.nokwh) === k0) return m;
     for (const u of Object.values(this.ulps)) {
       this.idx(u);
       if (u.mi.has(d)) return this.rec(u, u.mi.get(d));
@@ -220,6 +224,21 @@ const CUST = {
     }
     return null;
   },
+  /* cari IDPEL/No. meter di SEMUA ULP: ULP yang belum dimuat dibuka otomatis */
+  async lookupAll(q, onp) {
+    let r = this.lookup(q); if (r) return r;
+    const d = String(q || '').replace(/\D/g, ''); if (d.length < 6) return null;
+    const idx = await this.index(); const todo = idx.ulp.filter(x => x.n && !this.ulps[x.slug]);
+    // urutkan: ULP yang kode unitnya cocok dengan awalan IDPEL lebih dulu
+    todo.sort((a, b) => (d.startsWith(b.unit || '~') ? 1 : 0) - (d.startsWith(a.unit || '~') ? 1 : 0));
+    for (let i = 0; i < todo.length; i++) {
+      onp && onp(todo[i].ulp, i, todo.length);
+      try { await this.load(todo[i].slug); } catch (e) { console.warn(e); continue; }
+      r = this.lookup(q); if (r) { LS.set('dbUlps', this.loaded()); return r; }
+    }
+    LS.set('dbUlps', this.loaded()); return null;
+  },
+  async saveManual(m) { await IDB.put('manual', m); this.manual.set(m.idpel, m); return m; },
   norm(q) { return q.toUpperCase().replace(/\bJALAN\b|\bJLN\b/g, 'JL').replace(/\bGANG\b/g, 'GG').replace(/\bNOMOR\b/g, 'NO').replace(/[^\p{L}\p{N}\s.\/-]/gu, ' ').split(/\s+/).filter(Boolean); },
   search(q, lim = 40) {
     q = String(q || '').trim(); if (q.length < 2) return [];
@@ -249,7 +268,7 @@ const CUST = {
       }
     }
     out.sort((a, b) => b.score - a.score);
-    return out.slice(0, lim);
+    const seen = new Set(); return out.filter(r => !seen.has(r.idpel) && seen.add(r.idpel)).slice(0, lim);
   },
   countBy(field) { // populasi per merek/tahun untuk analitik
     const m = {};
@@ -258,7 +277,7 @@ const CUST = {
     }
     return m;
   },
-  total() { return Object.values(this.ulps).reduce((a, u) => a + u.n, 0) + this.manual.size; }
+  total() { let m = 0; for (const x of this.manual.values()) if (x.src === 'MANUAL') m++; return Object.values(this.ulps).reduce((a, u) => a + u.n, 0) + m; }
 };
 
 /* ---------- Koneksi ---------- */

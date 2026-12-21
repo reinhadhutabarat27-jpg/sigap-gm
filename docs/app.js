@@ -292,15 +292,16 @@ VIEWS.entri = async (arg) => {
    <div class="err" id="eErr"></div>
    <button class="btn pri blk" id="eSave">Simpan Entri</button></div>`;
   const clock = setInterval(() => { const c = $('#eClock'); if (c) c.textContent = fmtDT(Date.now()); else clearInterval(clock); }, 15000);
-  const dbn = CUST.total(); $('#eDbInfo').textContent = dbn ? `Database lokal siap: ${fmtN(dbn)} pelanggan (${CUST.loaded().map(s => ulpBy(s).name).join(', ')}) · bisa dipakai offline` : 'Database pelanggan belum dimuat — buka menu Pelanggan.';
+  const dbn = CUST.total(); $('#eDbInfo').textContent = dbn ? `Database lokal siap: ${fmtN(dbn)} pelanggan (${CUST.loaded().map(s => ulpBy(s).name).join(', ')}) · offline · IDPEL/No. meter dicari otomatis di semua ULP; data selain koordinat terisi otomatis` : 'Database pelanggan belum dimuat — buka menu Pelanggan.';
   const q = $('#eQ');
   const drawCust = () => {
     const c = F.cust; const box = $('#eCust');
     if (!c) { box.innerHTML = ''; $('#s2').classList.remove('done'); return; }
     $('#s2').classList.add('done');
-    box.innerHTML = `<div class="sel-cust"><div class="row"><b class="grow">${esc(c.nama)}</b>${c.src === 'MANUAL' ? '<span class="badge b-baru">Input manual</span>' : '<span class="badge b-sync">Database DIL</span>'}<button class="btn sm ghost" id="eCustX">Ganti</button></div>
-     <div class="kv" style="margin-top:8px"><dt>IDPEL</dt><dd>${esc(c.idpel)}</dd><dt>No. Meter</dt><dd>${esc(c.nokwh || '-')}</dd><dt>Alamat</dt><dd>${esc(c.alamat)}</dd><dt>Tarif/Daya</dt><dd>${esc(c.tarif || '-')} / ${esc(c.daya || '-')} VA</dd><dt>Layanan</dt><dd>${esc(c.jenis || '-')}</dd><dt>Merek/Tahun</dt><dd>${esc(c.merek || '-')} / ${esc(c.tahun || '-')}</dd><dt>Gardu</dt><dd>${esc(c.gardu || '-')}</dd><dt>Kel/Kec</dt><dd>${esc(c.kel || '-')} · ${esc(c.kec || '-')}</dd><dt>Jarak</dt><dd id="eDist">menghitung…</dd></div><div id="eDup"></div></div>`;
+    box.innerHTML = `<div class="sel-cust"><div class="row"><b class="grow">${esc(c.nama)}</b>${c.src === 'MANUAL' ? '<span class="badge b-baru">Input manual</span>' : c.src === 'EDIT' ? '<span class="badge b-tugas">DIL · dikoreksi</span>' : '<span class="badge b-sync">Database DIL · terisi otomatis</span>'}<button class="btn sm" id="eCustE">Edit data</button><button class="btn sm ghost" id="eCustX">Ganti</button></div>
+     <div class="kv" style="margin-top:8px"><dt>IDPEL</dt><dd>${esc(c.idpel)}</dd><dt>No. Meter</dt><dd>${esc(c.nokwh || '-')}</dd><dt>Alamat</dt><dd>${esc(c.alamat)}</dd><dt>Tarif/Daya</dt><dd>${esc(c.tarif || '-')} / ${esc(c.daya || '-')} VA</dd><dt>Layanan</dt><dd>${esc(c.jenis || '-')}</dd><dt>Merek/Tahun</dt><dd>${esc(c.merek || '-')} / ${esc(c.tahun || '-')}</dd><dt>Gardu</dt><dd>${esc(c.gardu || '-')}</dd><dt>Kel/Kec</dt><dd>${esc(c.kel || '-')} · ${esc(c.kec || '-')}</dd><dt>Kab/Kota</dt><dd>${esc(c.kab || '-')}</dd><dt>ULP</dt><dd>${esc(c.ulp || '-')}</dd><dt>Koordinat</dt><dd><b>diambil dari GPS di lokasi pelanggan</b> (Langkah 3)</dd><dt>Jarak</dt><dd id="eDist">menghitung…</dd></div><div id="eDup"></div></div>`;
     $('#eCustX').onclick = () => { F.cust = null; saveDraft(); drawCust(); q.focus(); };
+    $('#eCustE').onclick = () => custForm(c, '', nc => { if (nc) { F.cust = nc; saveDraft(); drawCust(); } });
     distanceTo(c.idpel, F.gps).then(t => { const d = $('#eDist'); if (d) d.innerHTML = t; });
     ENT.all().then(all => { const open = all.filter(e => e.idpel === c.idpel && [ST.BARU, ST.TUGAS, ST.PROSES].includes(e.status)); if (open.length && $('#eDup')) $('#eDup').innerHTML = `<div class="warnbox">Perhatian: pelanggan ini masih punya ${open.length} tiket terbuka (${open.map(o => esc(o.noTiket)).join(', ')}). Pastikan bukan laporan ganda.</div>`; });
   };
@@ -308,15 +309,26 @@ VIEWS.entri = async (arg) => {
   const doSearch = async () => {
     const v = q.value.trim(); const res = $('#eRes'); if (v.length < 2) { res.classList.add('hide'); return; }
     const exact = CUST.lookup(v);
+    if (exact && /^\d{8,}$/.test(v.replace(/\s/g, ''))) return pick(exact); // langsung isi otomatis
     const list = exact ? [exact, ...CUST.search(v, 30).filter(r => r.idpel !== exact.idpel)] : CUST.search(v, 30);
     res.classList.remove('hide');
     const fix = GPS.last; const cs = new Map((await IDB.all('coords')).map(c => [c.idpel, c]));
     res.innerHTML = (list.length ? list.map((r, i) => { const rc = cs.get(r.idpel); const d = rc && fix ? ' · ± ' + km(haversine(fix.lat, fix.lon, rc.lat, rc.lon)) : ''; return `<div class="r" tabindex="0" data-i="${i}"><b>${esc(r.idpel)} · ${esc(r.nama)}</b><span>${esc(r.nokwh)} · ${esc(r.alamat)} · ${esc(r.tarif || '')}/${esc(r.daya || '')}${d}${r.src === 'MANUAL' ? ' · manual' : ''}</span></div>`; }).join('') : '<div class="r" style="cursor:default"><b>Data tidak ditemukan di database</b><span>Periksa kembali, atau input data pelanggan secara manual.</span></div>') + `<div class="r" data-man="1" tabindex="0"><b>+ Input pelanggan manual</b><span>Untuk IDPEL/NOMORKWH yang belum ada di database — disimpan &amp; disinkron</span></div>`;
     $$('.r[data-i]', res).forEach(el => { const f = () => pick(list[+el.dataset.i]); el.onclick = f; el.onkeydown = e => e.key === 'Enter' && f(); });
     const m = $('.r[data-man]', res); const fm = () => manualCustomer(v, c => pick(c)); m.onclick = fm; m.onkeydown = e => e.key === 'Enter' && fm();
-    if (exact && /^\d{8,}$/.test(v.replace(/\s/g, ''))) pick(exact);
+    const dg = v.replace(/\s/g, '');
+    if (exact && /^\d{8,}$/.test(dg)) return pick(exact);
+    if (!exact && /^\d{8,}$/.test(dg)) { // belum ketemu di ULP yang dimuat → cari di semua ULP
+      const my = ++seq; const row = document.createElement('div'); row.className = 'r'; row.style.cursor = 'default'; row.innerHTML = '<b>Mencari di semua ULP…</b><span id="eAllMsg">membuka database</span>'; res.prepend(row);
+      const r = await CUST.lookupAll(dg, (n, i, t) => { const m = $('#eAllMsg'); if (m) m.textContent = `membuka database ULP ${titleCase(n)} (${i + 1}/${t})…`; });
+      if (my !== seq || !$('#eQ')) return; row.remove();
+      if (r) { UI.toast('Data pelanggan ditemukan — terisi otomatis', 'ok'); return pick(r); }
+      $$('.r', res).forEach(x => { if (/^Data tidak ditemukan/.test(x.textContent)) x.innerHTML = `<b>IDPEL / No. meter ${esc(dg)} tidak ada di database (${fmtN(CUST.total())} pelanggan)</b><span>Silakan isi data pelanggan secara manual.</span>`; });
+      if (dg.length === 12 || dg.length >= 10) manualCustomer(dg, c => pick(c));
+    }
   };
-  let st; q.oninput = () => { clearTimeout(st); st = setTimeout(doSearch, 260); };
+  let seq = 0;
+  let st; q.oninput = () => { clearTimeout(st); st = setTimeout(doSearch, /^\d{12}$/.test(q.value.trim()) ? 60 : 260); };
   q.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); doSearch(); } };
   $('#eQBtn').onclick = doSearch;
   drawCust();
@@ -389,21 +401,42 @@ async function createEntry(D, me, extra = {}) {
   await ENT.save(e);
   return e;
 }
-function manualCustomer(q, cb) {
-  const d = String(q || '').replace(/\D/g, '');
-  UI.modal('Input Pelanggan Manual', `<p class="muted small" style="margin-top:0">Data tidak ada di database DIL. Isi data pelanggan — tersimpan di perangkat &amp; ikut tersinkron.</p>
-   <div class="f2"><div><label class="f">IDPEL *</label><input class="in" id="mId" inputmode="numeric" value="${d.length === 12 ? d : ''}"></div><div><label class="f">NOMORKWH</label><input class="in" id="mKwh" inputmode="numeric" value="${d.length !== 12 ? d : ''}"></div></div>
-   <label class="f">Nama *</label><input class="in" id="mNama"><label class="f">Alamat *</label><input class="in" id="mAl">
-   <div class="f2"><div><label class="f">Tarif</label><input class="in" id="mTar" placeholder="R1, R1M, B2…"></div><div><label class="f">Daya (VA)</label><input class="in" id="mDaya" inputmode="numeric"></div><div><label class="f">Merek kWh</label><input class="in" id="mMer"></div><div><label class="f">Tahun tera</label><input class="in" id="mTh" inputmode="numeric"></div><div><label class="f">Jenis layanan</label><select class="in" id="mJl"><option>PRABAYAR</option><option>PASCABAYAR</option></select></div><div><label class="f">ULP</label><select class="in" id="mUlp">${ULPS.map(u => `<option ${u.name === AUTH.me.ulp ? 'selected' : ''}>${u.name}</option>`).join('')}</select></div></div>
-   <div class="err" id="mErr"></div><button class="btn pri blk" id="mSave">Simpan pelanggan</button>`, (b, close) => {
+/* ---------- FORM DATA PELANGGAN (input manual / koreksi DIL) — semua kolom bisa diedit ---------- */
+function manualCustomer(q, cb) { return custForm(null, q, cb); }
+function custForm(c, q, cb) {
+  const d = String(q || '').replace(/\D/g, ''); const isEdit = !!c; c = c || {};
+  const U = ulpBy(c.ulp || AUTH.me.ulp); const u = CUST.ulps[U.slug] || Object.values(CUST.ulps)[0];
+  const dl = (id, k) => u && u.D[k] ? `<datalist id="${id}">${u.D[k].slice(0, 3000).map(x => `<option value="${esc(x)}">`).join('')}</datalist>` : '';
+  const fld = (id, lab, val, extra = '') => `<div><label class="f" for="${id}">${lab}</label><input class="in" id="${id}" value="${esc(val == null ? '' : val)}" ${extra}></div>`;
+  const src = c.src === 'DIL' || c.src === 'EDIT';
+  UI.modal(isEdit ? 'Edit Data Pelanggan' : 'Input Pelanggan Manual', `<p class="muted small" style="margin-top:0">${isEdit ? (src ? 'Koreksi data DIL bila tidak sesuai kondisi lapangan. Data asli DIL tetap tersimpan; koreksi Anda tersimpan di perangkat &amp; ikut tersinkron.' : 'Ubah data pelanggan manual.') : 'Data tidak ada di database DIL. Isi semua data yang diketahui — tersimpan di perangkat &amp; ikut tersinkron. Koordinat diambil dari GPS saat di lokasi pelanggan.'}</p>
+   <div class="f2">${fld('mId', 'IDPEL (12 digit) *', c.idpel || (d.length === 12 ? d : ''), `inputmode="numeric" maxlength="12" ${isEdit && src ? 'readonly' : ''}`)}${fld('mKwh', 'Nomor meter (NOMORKWH)', c.nokwh || (d.length && d.length !== 12 ? d : ''), 'inputmode="numeric"')}</div>
+   ${fld('mNama', 'Nama pelanggan *', c.nama)}${fld('mAl', 'Alamat *', c.alamat)}
+   <div class="f2">${fld('mTar', 'Tarif', c.tarif, 'list="dlTar" placeholder="R1T, R1MT, B2T…"')}${fld('mDaya', 'Daya (VA)', c.daya, 'inputmode="numeric"')}
+    ${fld('mMer', 'Merek kWh meter', c.merek, 'list="dlMer"')}${fld('mTh', 'Tahun tera', c.tahun, 'inputmode="numeric" maxlength="4"')}
+    <div><label class="f" for="mJl">Jenis layanan</label><select class="in" id="mJl">${['PRABAYAR', 'PASCABAYAR'].map(x => `<option ${x === (c.jenis || 'PRABAYAR') ? 'selected' : ''}>${x}</option>`).join('')}</select></div>
+    <div><label class="f" for="mUlp">ULP</label><select class="in" id="mUlp">${ULPS.map(x => `<option ${x.name === U.name ? 'selected' : ''}>${x.name}</option>`).join('')}</select></div>
+    ${fld('mKab', 'Kabupaten / Kota', c.kab, 'list="dlKab"')}${fld('mKec', 'Kecamatan', c.kec, 'list="dlKec"')}
+    ${fld('mKel', 'Kelurahan / Desa', c.kel, 'list="dlKel"')}${fld('mGd', 'Gardu', c.gardu, 'list="dlGd"')}</div>
+   ${dl('dlTar', '6')}${dl('dlMer', '4')}${dl('dlKab', '8')}${dl('dlKec', '9')}${dl('dlKel', '10')}${dl('dlGd', '11')}
+   <div class="err" id="mErr"></div>
+   <div class="row" style="margin-top:6px"><button class="btn pri grow" id="mSave">${isEdit ? 'Simpan perubahan' : 'Simpan pelanggan'}</button>${c.src === 'EDIT' ? '<button class="btn" id="mRevert">Kembalikan ke data DIL</button>' : ''}</div>`, (b, close) => {
+    const v = k => $(k, b).value.trim();
+    const rv = $('#mRevert', b); if (rv) rv.onclick = async () => { await IDB.del('manual', c.idpel); CUST.manual.delete(c.idpel); const o = CUST.lookup(c.idpel); close(); UI.toast('Dikembalikan ke data DIL', 'ok'); cb && cb(o || c.dil); };
     $('#mSave', b).onclick = async () => {
-      const v = k => $(k, b).value.trim();
       const id = v('#mId').replace(/\D/g, '');
       if (!/^\d{12}$/.test(id)) return $('#mErr', b).textContent = 'IDPEL wajib 12 digit angka.';
       if (!v('#mNama') || !v('#mAl')) return $('#mErr', b).textContent = 'Nama dan alamat wajib diisi.';
-      const ex = CUST.lookup(id); if (ex && ex.src === 'DIL') return $('#mErr', b).textContent = 'IDPEL ini sudah ada di database: ' + ex.nama;
-      const m = { idpel: id, nokwh: v('#mKwh').replace(/\D/g, ''), nama: v('#mNama').toUpperCase(), alamat: v('#mAl').toUpperCase(), tarif: v('#mTar').toUpperCase(), daya: v('#mDaya'), merek: v('#mMer').toUpperCase(), tahun: v('#mTh'), jenis: v('#mJl'), ulp: v('#mUlp'), src: 'MANUAL', by: AUTH.me.username, at: Date.now(), dirty: true };
-      await IDB.put('manual', m); CUST.manual.set(id, m); close(); UI.toast('Pelanggan manual tersimpan', 'ok'); cb && cb(m); SYNC.kick();
+      if (v('#mTh') && !/^(19|20)\d\d$/.test(v('#mTh'))) return $('#mErr', b).textContent = 'Tahun tera harus 4 digit, mis. 2019.';
+      const bt = $('#mSave', b); bt.disabled = true;
+      let base = isEdit ? c : null;
+      if (!isEdit) { const ex = await CUST.lookupAll(id); if (ex) { bt.disabled = false; if (await UI.confirm(`IDPEL ${id} sudah ada di database (${ex.nama}). Buka data tersebut untuk diedit?`, 'Buka & edit')) { close(); custForm(ex, '', cb); } return; } }
+      const up = s => s.toUpperCase();
+      const m = { idpel: id, nokwh: v('#mKwh').replace(/\D/g, ''), nama: up(v('#mNama')), alamat: up(v('#mAl')), tarif: up(v('#mTar')), daya: v('#mDaya').replace(/\D/g, ''), merek: up(v('#mMer')), tahun: v('#mTh'), jenis: v('#mJl'), ulp: v('#mUlp'), kab: up(v('#mKab')), kec: up(v('#mKec')), kel: up(v('#mKel')), gardu: up(v('#mGd')),
+        src: base && (base.src === 'DIL' || base.src === 'EDIT') ? 'EDIT' : 'MANUAL', by: AUTH.me.username, at: Date.now(), dirty: true };
+      if (base && base.at && base.src === 'MANUAL') m.createdAt = base.createdAt || base.at;
+      await CUST.saveManual(m); close(); UI.toast(m.src === 'EDIT' ? 'Koreksi data pelanggan tersimpan' : 'Pelanggan baru tersimpan', 'ok');
+      const out = CUST.lookup(id) || m; cb && cb(out); SYNC.kick();
     };
   });
 }
@@ -577,7 +610,7 @@ VIEWS.pelanggan = async () => {
   $('#pGps').onclick = async () => { const b = $('#pGps'); b.disabled = true; try { const f = await GPS.get(null, 12000); $('#pFix').textContent = `Posisi saya: ${f.lat}, ${f.lon} (±${f.acc} m)`; run(); } catch (e) { UI.toast(e.message, 'bad'); } b.disabled = false; };
   const run = async () => {
     const v = $('#pQ').value.trim(); const res = $('#pRes'); if (v.length < 2) { res.classList.add('hide'); return; }
-    const t0 = performance.now(); const ex = CUST.lookup(v); const list = ex ? [ex, ...CUST.search(v, 50).filter(r => r.idpel !== ex.idpel)] : CUST.search(v, 50);
+    const t0 = performance.now(); let ex = CUST.lookup(v); if (!ex && /^\d{8,}$/.test(v)) { res.classList.remove('hide'); res.innerHTML = '<div class="r"><b>Mencari di semua ULP…</b></div>'; ex = await CUST.lookupAll(v); } const list = ex ? [ex, ...CUST.search(v, 50).filter(r => r.idpel !== ex.idpel)] : CUST.search(v, 50);
     const cs = new Map((await IDB.all('coords')).map(c => [c.idpel, c])); const fx = GPS.last;
     res.classList.remove('hide');
     res.innerHTML = `<div class="r" style="cursor:default"><span>${list.length} hasil · ${Math.round(performance.now() - t0)} ms</span></div>` + (list.map((r, i) => { const rc = cs.get(r.idpel); return `<div class="r" tabindex="0" data-i="${i}"><b>${esc(r.idpel)} · ${esc(r.nama)}</b><span>${esc(r.nokwh)} · ${esc(r.alamat)} · ${esc(r.tarif || '')}/${esc(r.daya || '')} · ${esc(r.ulp || '')}${rc ? ' · 📍' + (fx ? ' ± ' + km(haversine(fx.lat, fx.lon, rc.lat, rc.lon)) : ' ada koordinat') : ''}</span></div>`; }).join('') || '<div class="r"><b>Tidak ditemukan</b><span>Gunakan tombol + Pelanggan manual.</span></div>');
@@ -592,11 +625,12 @@ async function loadUlps(slugs) {
 }
 async function custDetail(c) {
   const rc = await IDB.get('coords', c.idpel); const fx = GPS.last;
-  UI.modal('Detail Pelanggan', `<dl class="kv"><dt>IDPEL</dt><dd><b>${esc(c.idpel)}</b></dd><dt>NOMORKWH</dt><dd>${esc(c.nokwh)}</dd><dt>Nama</dt><dd>${esc(c.nama)}</dd><dt>Alamat</dt><dd>${esc(c.alamat)}</dd><dt>Kel/Kec</dt><dd>${esc(c.kel || '-')} · ${esc(c.kec || '-')}</dd><dt>Kab/Kota</dt><dd>${esc(c.kab || '-')}</dd><dt>Tarif/Daya</dt><dd>${esc(c.tarif)} / ${esc(c.daya)} VA</dd><dt>Jenis layanan</dt><dd>${esc(c.jenis || '-')}</dd><dt>Merek/Tahun</dt><dd>${esc(c.merek || '-')} / ${esc(c.tahun || '-')}</dd><dt>Gardu</dt><dd>${esc(c.gardu || '-')}</dd><dt>ULP</dt><dd>${esc(c.ulp || '-')}</dd><dt>Sumber</dt><dd>${c.src === 'MANUAL' ? 'Input manual' : /^99/.test(c.idpel) ? 'Data demo (fiktif)' : 'Database DIL'}</dd>
+  UI.modal('Detail Pelanggan', `<dl class="kv"><dt>IDPEL</dt><dd><b>${esc(c.idpel)}</b></dd><dt>NOMORKWH</dt><dd>${esc(c.nokwh)}</dd><dt>Nama</dt><dd>${esc(c.nama)}</dd><dt>Alamat</dt><dd>${esc(c.alamat)}</dd><dt>Kel/Kec</dt><dd>${esc(c.kel || '-')} · ${esc(c.kec || '-')}</dd><dt>Kab/Kota</dt><dd>${esc(c.kab || '-')}</dd><dt>Tarif/Daya</dt><dd>${esc(c.tarif)} / ${esc(c.daya)} VA</dd><dt>Jenis layanan</dt><dd>${esc(c.jenis || '-')}</dd><dt>Merek/Tahun</dt><dd>${esc(c.merek || '-')} / ${esc(c.tahun || '-')}</dd><dt>Gardu</dt><dd>${esc(c.gardu || '-')}</dd><dt>ULP</dt><dd>${esc(c.ulp || '-')}</dd><dt>Sumber</dt><dd>${c.src === 'MANUAL' ? 'Input manual' : c.src === 'EDIT' ? 'Database DIL (dikoreksi petugas)' : /^99/.test(c.idpel) ? 'Data demo (fiktif)' : 'Database DIL'}</dd>
    <dt>Koordinat ref.</dt><dd id="cdRef">${rc ? `${rc.lat}, ${rc.lon} (±${rc.acc} m) · <a href="${mapsUrl(rc.lat, rc.lon)}" target="_blank" rel="noopener">Maps</a>${fx ? ' · jarak ' + km(haversine(fx.lat, fx.lon, rc.lat, rc.lon)) : ''}` : 'Belum ada'}</dd></dl>
-   <div class="row" style="margin-top:12px"><button class="btn" id="cdGps">Set koordinat referensi dari GPS</button>${AUTH.role() !== 'harmet' ? '<button class="btn pri" id="cdNew">Buat entri gangguan</button>' : ''}</div>`, (b, close) => {
+   <div class="row" style="margin-top:12px"><button class="btn" id="cdEdit">Edit data</button><button class="btn" id="cdGps">Set koordinat referensi dari GPS</button>${AUTH.role() !== 'harmet' ? '<button class="btn pri" id="cdNew">Buat entri gangguan</button>' : ''}</div>`, (b, close) => {
     $('#cdGps', b).onclick = async () => { const bt = $('#cdGps', b); bt.disabled = true; bt.textContent = 'Mencari satelit…'; try { const f = await GPS.get(null, 15000); await IDB.put('coords', { idpel: c.idpel, lat: f.lat, lon: f.lon, acc: f.acc, at: Date.now(), by: AUTH.me.username, sim: false, dirty: true }); $('#cdRef', b).textContent = `${f.lat}, ${f.lon} (±${f.acc} m) — tersimpan`; SYNC.kick(); } catch (e) { UI.toast(e.message, 'bad'); } bt.disabled = false; bt.textContent = 'Set koordinat referensi dari GPS'; };
     const n = $('#cdNew', b); if (n) n.onclick = () => { close(); UI.go('entri', { cust: c }); };
+    $('#cdEdit', b).onclick = () => { close(); custForm(c, '', nc => nc && custDetail(nc)); };
   });
 }
 
@@ -940,7 +974,8 @@ VIEWS.panduan = async () => {
   </div>
   <div class="card" style="margin-top:12px"><h3 style="font-size:16px">Pasang di HP &amp; komputer</h3><ul class="small guide"><li><b>Android (APK)</b>: unduh APK → buka → izinkan "Instal dari sumber ini" → izinkan Lokasi &amp; Kamera.</li><li><b>Android / Windows / Mac / Linux (Chrome atau Edge)</b>: buka alamat web → menu ⋮ → <b>Instal aplikasi</b>.</li><li><b>iPhone/iPad (Safari)</b>: Bagikan → <b>Tambah ke Layar Utama</b>.</li><li>Tanpa akun Google/Gmail dan tanpa akun lain — cukup buka tautan, lalu pilih <b>Masuk sebagai Tamu</b> atau akun petugas.</li></ul>
    <div class="row" style="margin-top:10px">${link(CFG.WEB_URL, 'Buka versi web')}${link(CFG.APK_URL, 'Unduh APK Android')}${link(CFG.SOURCE_URL, 'Kode sumber (open source)')}</div></div>
-  <div class="card" style="margin-top:12px"><h3 style="font-size:16px">Yang baru di v2.1.0</h3><ul class="small guide"><li><b>Halaman Analitik</b>: laju gangguan Bayesian (interval kredibel 95%), risiko per merek &amp; usia meter, deteksi hotspot sektor (ULP/kecamatan/kelurahan/gardu, uji Poisson + empirical-Bayes), prakiraan 7 hari (Holt), peluang selesai Kaplan–Meier.</li><li><b>NLP Bahasa Indonesia baru</b>: normalisasi singkatan/slang (tdk, gk, blm, konslet), penanganan negasi, toleran salah ketik, Naive Bayes yang belajar dari data, deteksi urgensi K3 &amp; saran tindakan Harmet.</li><li>Tampilan lebih modern, video panduan Full HD dengan suara narasi Bahasa Indonesia baru.</li></ul></div>
+  <div class="card" style="margin-top:12px"><h3 style="font-size:16px">Yang baru di v2.2.0</h3><ul class="small guide"><li><b>Isi otomatis dari DIL</b>: ketik IDPEL atau No. meter → semua data pelanggan (nama, alamat, tarif/daya, merek/tahun, gardu, kelurahan/kecamatan) langsung terisi; dicari di <b>semua ULP</b> secara otomatis. Koordinat tetap diambil dari GPS di lokasi.</li><li><b>Tidak ada di database?</b> Form isian manual terbuka otomatis — semua kolom bisa diisi &amp; disimpan.</li><li><b>Edit data</b>: data DIL yang salah bisa dikoreksi petugas (data asli tetap tersimpan, bisa dikembalikan).</li><li>Pencarian lebih cepat (IDPEL di ULP yang sudah dimuat terisi &lt; 0,1 detik).</li></ul></div>
+  <div class="card" style="margin-top:12px"><h3 style="font-size:16px">v2.1.0</h3><ul class="small guide"><li><b>Halaman Analitik</b>: laju gangguan Bayesian (interval kredibel 95%), risiko per merek &amp; usia meter, deteksi hotspot sektor (ULP/kecamatan/kelurahan/gardu, uji Poisson + empirical-Bayes), prakiraan 7 hari (Holt), peluang selesai Kaplan–Meier.</li><li><b>NLP Bahasa Indonesia baru</b>: normalisasi singkatan/slang (tdk, gk, blm, konslet), penanganan negasi, toleran salah ketik, Naive Bayes yang belajar dari data, deteksi urgensi K3 &amp; saran tindakan Harmet.</li><li>Tampilan lebih modern, video panduan Full HD dengan suara narasi Bahasa Indonesia baru.</li></ul></div>
   <div class="card" style="margin-top:12px"><h3 style="font-size:16px">v2.0.0</h3><ul class="small guide"><li>Mode Tamu — langsung pakai tanpa akun.</li><li>Peta sebaran gangguan, filter periode dasbor, tema terang/gelap.</li><li>Impor DIL dari Excel/CSV langsung di perangkat (data tidak diunggah).</li><li>Cadangkan &amp; pulihkan data, bagikan tiket ke WhatsApp.</li><li>Notifikasi versi baru, penanganan galat yang lebih aman, APK mendukung pilih file Excel/CSV.</li></ul></div>`;
   const v = $('#pvid'); if (v) v.addEventListener('error', () => { $('#pvMsg').textContent = 'Video belum tersedia di perangkat ini — tonton di halaman unduhan.'; }, true);
 };

@@ -4,10 +4,10 @@
 #   android.jar : https://raw.githubusercontent.com/Sable/android-platforms/master/android-34/android.jar
 #   dx.jar      : https://repo1.maven.org/maven2/com/jakewharton/android/repackaged/dalvik-dx/16.0.1/dalvik-dx-16.0.1.jar
 #   apksig.jar  : https://repo1.maven.org/maven2/com/android/tools/build/apksig/2.3.0/apksig-2.3.0.jar
-# Pemakaian: WWW=../docs OUT=SIGAP-GM-v2.1.0.apk ./build.sh
+# Pemakaian: WWW=../docs OUT=SIGAP-GM-v2.2.0.apk ./build.sh
 set -e
 cd "$(dirname "$0")"
-TOOLS=${TOOLS:-../../tools}; WWW=${WWW:-../docs}; OUT=${OUT:-SIGAP-GM-v2.1.0.apk}
+TOOLS=${TOOLS:-../../tools}; WWW=${WWW:-../docs}; OUT=${OUT:-SIGAP-GM-v2.2.0.apk}
 KS=${KS:-../private/sigapgm.keystore}; KSPASS=${KSPASS:-sigapgm2026}
 J="env -u _JAVA_OPTIONS -u JAVA_TOOL_OPTIONS"
 rm -rf build && mkdir -p build/classes build/dex build/signer

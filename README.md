@@ -1,6 +1,6 @@
 # SIGAP-GM — Sistem Informasi Gangguan & Penanganan Meter
 
-**v2.1.0 · Open source (MIT) · Web + Android · Offline-first · Tanpa akun Google / Gmail**
+**v2.2.0 · Open source (MIT) · Web + Android · Offline-first · Tanpa akun Google / Gmail**
 
 Aplikasi lapangan untuk mencatat gangguan kWh meter, verifikasi Pengawas, penugasan ke Petugas Harmet, dan pemantauan penyelesaian — lengkap dengan GPS, foto ber-cap waktu, peta sebaran, dan ekspor Excel dengan foto di dalam sel.
 
@@ -8,7 +8,7 @@ Aplikasi lapangan untuk mencatat gangguan kWh meter, verifikasi Pengawas, penuga
 |---|---|
 | Aplikasi web | https://reinhadhutabarat27-jpg.github.io/sigap-gm/ |
 | Halaman unduhan | https://reinhadhutabarat27-jpg.github.io/sigap-gm/download/ |
-| APK Android | https://reinhadhutabarat27-jpg.github.io/sigap-gm/download/SIGAP-GM-v2.1.0.apk |
+| APK Android | https://reinhadhutabarat27-jpg.github.io/sigap-gm/download/SIGAP-GM-v2.2.0.apk |
 | Video panduan | `docs/video/panduan-sigap-gm.mp4` (Full HD 1920×1080, simulasi APK Android + aplikasi web, narasi suara Bahasa Indonesia, ±3,5 menit) |
 
 ## Masuk tanpa akun
@@ -31,7 +31,19 @@ Akun petugas bawaan (segera ganti kata sandi lewat **Akun → Ganti Kata Sandi**
 2. **Pengawas** — verifikasi → tugaskan ke Harmet (atau tutup bila normal) → dasbor, peta, Excel.
 3. **Harmet** — tiket → navigasi Maps → GPS verifikasi → status & tindakan → foto after & BA → simpan.
 
-## Yang baru di v2.1.0
+## Yang baru di v2.2.0
+- **DIL sebagai database aplikasi**: ketik **IDPEL** atau **No. meter** → nama, alamat, tarif/daya, merek/tahun tera, gardu, kelurahan, kecamatan, kab/kota & jenis layanan **terisi otomatis**. Bila pelanggan ada di ULP lain, database ULP itu dibuka otomatis (±1 detik). **Koordinat tidak diambil dari database** — selalu dari GPS di lokasi pelanggan.
+- **Tidak ada di database** → form isian manual langsung terbuka; **semua kolom** bisa diisi dan disimpan (tersimpan di perangkat & ikut tersinkron).
+- **Edit data**: data DIL yang tidak sesuai bisa dikoreksi petugas (tombol *Edit data*); data asli DIL tetap ada dan bisa dikembalikan.
+- Kinerja: IDPEL yang sudah dimuat terisi < 0,1 detik; pencarian nama di 611 rb pelanggan ±3 ms.
+
+### Membuat database dari file DIL Excel
+```
+python3 tools/make_dil_pack.py "DIL AKTIF UP3 MU 14 DES 26.xlsx" private/dil 2026-12-14
+```
+Hasil: `private/dil/data/*.js` (untuk build internal: `WWW=<salinan docs dengan data/ diganti> ./android/build.sh`) dan satu file `SIGAP-GM-DIL-<tanggal>.sigap.js` yang bisa diimpor di menu **Pelanggan → Impor DIL** pada versi web/APK publik. **Jangan** taruh hasilnya di `docs/` — berisi data pribadi pelanggan.
+
+## v2.1.0
 - **Analitik probabilistik** (menu *Analitik*, Pengawas): laju gangguan Bayesian dengan interval kredibel 95% (prior Jeffreys), risiko relatif per **merek** dan **usia meter**, **prakiraan 7 hari** (Holt exponential smoothing + pita prediksi), **peluang tiket selesai ≤24/48/72 jam** (Kaplan–Meier, tiket terbuka sebagai data tersensor).
 - **Analitik sektor**: per ULP / kecamatan / kelurahan / gardu — nilai harapan proporsional populasi meter, risiko relatif, uji hotspot **Poisson** (p-value), dan laju **empirical-Bayes** agar sektor kecil tidak menyesatkan.
 - **NLP Bahasa Indonesia baru** (`docs/analytics.js`): normalisasi singkatan/slang (tdk, gk, blm, udh, konslet…), frasa berbobot, **penanganan negasi** ("tidak terbakar"), toleran **salah ketik** (Levenshtein), **Naive Bayes** yang belajar otomatis dari catatan yang sudah diverifikasi, deteksi **urgensi K3**, dan **saran tindakan** untuk Harmet.
