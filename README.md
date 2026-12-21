@@ -9,6 +9,8 @@ Aplikasi lapangan untuk mencatat gangguan kWh meter, verifikasi Pengawas, penuga
 | Aplikasi web | https://reinhadhutabarat27-jpg.github.io/sigap-gm/ |
 | Halaman unduhan | https://reinhadhutabarat27-jpg.github.io/sigap-gm/download/ |
 | APK Android | https://reinhadhutabarat27-jpg.github.io/sigap-gm/download/SIGAP-GM-v2.2.0.apk |
+| Windows (offline) | https://reinhadhutabarat27-jpg.github.io/sigap-gm/download/SIGAP-GM-v2.2.0-Windows.zip — ekstrak, klik dua kali `Jalankan SIGAP-GM.bat` |
+| Video database pelanggan | https://reinhadhutabarat27-jpg.github.io/sigap-gm/download/video-database.mp4 |
 | Video panduan | `docs/video/panduan-sigap-gm.mp4` (Full HD 1920×1080, simulasi APK Android + aplikasi web, narasi suara Bahasa Indonesia, ±3,5 menit) |
 
 ## Masuk tanpa akun
@@ -35,6 +37,9 @@ Akun petugas bawaan (segera ganti kata sandi lewat **Akun → Ganti Kata Sandi**
 - **DIL sebagai database aplikasi**: ketik **IDPEL** atau **No. meter** → nama, alamat, tarif/daya, merek/tahun tera, gardu, kelurahan, kecamatan, kab/kota & jenis layanan **terisi otomatis**. Bila pelanggan ada di ULP lain, database ULP itu dibuka otomatis (±1 detik). **Koordinat tidak diambil dari database** — selalu dari GPS di lokasi pelanggan.
 - **Tidak ada di database** → form isian manual langsung terbuka; **semua kolom** bisa diisi dan disimpan (tersimpan di perangkat & ikut tersinkron).
 - **Edit data**: data DIL yang tidak sesuai bisa dikoreksi petugas (tombol *Edit data*); data asli DIL tetap ada dan bisa dikembalikan.
+- **Windows offline**: paket ZIP dengan peluncur `Jalankan SIGAP-GM.bat` (server lokal PowerShell bawaan Windows, tanpa instalasi) → terbuka di Edge/Chrome seperti aplikasi, GPS/kamera/offline berfungsi. Buat dengan `tools/make_windows_zip.sh <folder_app> <zip>`.
+- **iPhone / perangkat apa pun**: buka versi web → menu Pelanggan → Impor DIL (file `.sigap.js` atau Excel DIL).
+- Perbaikan: database pelanggan kini ikut tersimpan offline sejak kunjungan pertama.
 - Kinerja: IDPEL yang sudah dimuat terisi < 0,1 detik; pencarian nama di 611 rb pelanggan ±3 ms.
 
 ### Membuat database dari file DIL Excel
@@ -67,6 +72,7 @@ docs/       aplikasi web (PWA) — dilayani GitHub Pages (main /docs)
   lib/      Chart.js, ExcelJS, fflate, Leaflet (tanpa CDN)
   video/    video panduan
   download/ halaman unduhan + APK
+windows/    peluncur Windows offline (Jalankan SIGAP-GM.bat + sigap-server.ps1)
 android/    pembungkus WebView Android (MainActivity.java) + skrip build tanpa Gradle
 server/     Code.gs — server sinkron opsional Google Sheets + Drive
 docs/analytics.js  mesin statistik + NLP (tanpa dependensi)

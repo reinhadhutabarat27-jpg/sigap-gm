@@ -146,7 +146,7 @@ const CUST = {
       if (!self.SIGAP_DATA[slug]) await this.loadScript('data/' + slug + '.js');
       onp && onp(40, 'Membuka data');
       txt = await this.gunzip(this.b64ToBytes(self.SIGAP_DATA[slug]));
-      delete self.SIGAP_DATA[slug];
+      delete self.SIGAP_DATA[slug]; this.keepOffline(slug);
     }
     onp && onp(70, 'Menyusun indeks');
     const nl = txt.indexOf('\n'); const head = JSON.parse(txt.slice(0, nl));
@@ -159,6 +159,12 @@ const CUST = {
     const D = head.dict; const u = { slug, head, n, C, D, mi: null, mk: null };
     this.ulps[slug] = u; onp && onp(100, 'Selesai');
     return u;
+  },
+  /* pastikan paket data ikut tersimpan untuk offline walau dimuat sebelum service worker aktif (kunjungan pertama) */
+  keepOffline(slug) {
+    const sw = navigator.serviceWorker; if (!sw || !/^https?:$/.test(location.protocol)) return;
+    const go = () => fetch('data/' + slug + '.js', { cache: 'no-cache' }).catch(() => { });
+    if (sw.controller) go(); else sw.addEventListener('controllerchange', go, { once: true });
   },
   normK(s) { return String(s || '').replace(/\D/g, '').replace(/^0+/, ''); },
   idx(u) {

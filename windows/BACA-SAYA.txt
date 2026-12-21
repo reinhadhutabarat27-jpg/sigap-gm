@@ -1,0 +1,19 @@
+SIGAP-GM untuk Windows (offline, tanpa instalasi)
+=================================================
+
+1. Ekstrak seluruh isi ZIP ini ke satu folder (klik kanan > Extract All).
+   Jangan menjalankan langsung dari dalam ZIP.
+2. Klik dua kali "Jalankan SIGAP-GM.bat".
+   - Jendela hitam (server lokal) akan terbuka: BIARKAN TERBUKA selama memakai aplikasi.
+   - Aplikasi terbuka otomatis di Microsoft Edge / Google Chrome (http://localhost:8787).
+3. Agar muncul seperti aplikasi di Start Menu: di Edge/Chrome pilih menu ... > Aplikasi > Instal SIGAP-GM.
+   Setelah itu tetap jalankan "Jalankan SIGAP-GM.bat" lebih dulu setiap kali memakai.
+4. Untuk berhenti: tutup jendela hitam.
+
+Catatan
+- Tidak perlu internet, tidak perlu akun Google/Gmail. Tekan "Masuk sebagai Tamu" untuk mencoba.
+- Data tersimpan di browser komputer ini. Pakai menu Lainnya > Cadangkan untuk memindahkan data.
+- Bila muncul peringatan Windows SmartScreen: klik "More info" > "Run anyway".
+- Bila port 8787 terpakai, aplikasi otomatis memakai 8788-8797
+  (data yang tersimpan terikat ke nomor port; usahakan selalu port yang sama).
+- Database DIL: menu Pelanggan > Impor DIL (file Excel DIL atau file .sigap.js).
