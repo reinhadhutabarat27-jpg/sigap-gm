@@ -135,12 +135,13 @@ const CUST = {
     return new TextDecoder().decode(fflate.gunzipSync(bytes));
   },
   loadScript(src) { return new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = () => res(); s.onerror = () => rej(new Error('Gagal memuat ' + src)); document.head.appendChild(s); }); },
-  async load(slug, onp) {
+  async load(slug, onp, lokal) { // lokal: jangan menunggu unduhan dari server (saat aplikasi dibuka)
     if (this.ulps[slug]) return this.ulps[slug];
     self.SIGAP_DATA = self.SIGAP_DATA || {};
     onp && onp(5, 'Membaca data ' + slug);
     let txt;
-    const imp = await IDB.kv('pack:' + slug);
+    let imp = await IDB.kv('pack:' + slug);
+    if (!lokal && !imp && (self.SIGAP_INDEX || {}).demo && DBS.perlu(slug, null)) { try { await DBS.ambil(slug, (v, t) => onp && onp(v * .35, t)); imp = await IDB.kv('pack:' + slug); } catch (e) { console.warn(e); } }
     if (imp && imp.bytes) { onp && onp(40, 'Membuka data impor'); txt = await this.gunzip(imp.bytes); }
     else {
       if (!self.SIGAP_DATA[slug]) await this.loadScript('data/' + slug + '.js');
@@ -151,12 +152,12 @@ const CUST = {
     onp && onp(70, 'Menyusun indeks');
     const nl = txt.indexOf('\n'); const head = JSON.parse(txt.slice(0, nl));
     const lines = txt.slice(nl + 1).split('\n'); const n = lines.length;
-    const C = { idpel: new Array(n), nokwh: new Array(n), nama: new Array(n), alamat: new Array(n), merek: new Uint16Array(n), tahun: new Array(n), tarif: new Uint16Array(n), daya: new Array(n), kab: new Uint16Array(n), kec: new Uint16Array(n), kel: new Uint16Array(n), gardu: new Uint32Array(n), jenis: new Uint16Array(n) };
+    const C = { idpel: new Array(n), nokwh: new Array(n), nama: new Array(n), alamat: new Array(n), merek: new Uint16Array(n), tahun: new Array(n), tarif: new Uint16Array(n), daya: new Array(n), kab: new Uint16Array(n), kec: new Uint16Array(n), kel: new Uint16Array(n), gardu: new Uint32Array(n), jenis: new Uint16Array(n), ko: new Array(n) };
     for (let i = 0; i < n; i++) {
       const p = lines[i].split('\t');
-      C.idpel[i] = p[0]; C.nokwh[i] = p[1]; C.nama[i] = p[2]; C.alamat[i] = p[3]; C.merek[i] = +p[4]; C.tahun[i] = p[5]; C.tarif[i] = +p[6]; C.daya[i] = p[7]; C.kab[i] = +p[8]; C.kec[i] = +p[9]; C.kel[i] = +p[10]; C.gardu[i] = +p[11]; C.jenis[i] = +p[12];
+      C.idpel[i] = p[0]; C.nokwh[i] = p[1]; C.nama[i] = p[2]; C.alamat[i] = p[3]; C.merek[i] = +p[4]; C.tahun[i] = p[5]; C.tarif[i] = +p[6]; C.daya[i] = p[7]; C.kab[i] = +p[8]; C.kec[i] = +p[9]; C.kel[i] = +p[10]; C.gardu[i] = +p[11]; C.jenis[i] = +p[12]; C.ko[i] = p[13] || '';
     }
-    const D = head.dict; const u = { slug, head, n, C, D, mi: null, mk: null };
+    const D = head.dict; const u = { slug, head, n, C, D, mi: null, mk: null, mg: null };
     this.ulps[slug] = u; onp && onp(100, 'Selesai');
     return u;
   },
@@ -169,12 +170,12 @@ const CUST = {
   normK(s) { return String(s || '').replace(/\D/g, '').replace(/^0+/, ''); },
   idx(u) {
     if (u.mi) return;
-    u.mi = new Map(); u.mk = new Map();
-    for (let i = 0; i < u.n; i++) { u.mi.set(u.C.idpel[i], i); const k = this.normK(u.C.nokwh[i]); if (k) u.mk.set(k, i); }
+    u.mi = new Map(); u.mk = new Map(); u.mg = new Map(); // mg: nomor meter yang tercatat di lebih dari satu pelanggan
+    for (let i = 0; i < u.n; i++) { u.mi.set(u.C.idpel[i], i); const k = this.normK(u.C.nokwh[i]); if (!k) continue; if (u.mk.has(k)) { const g = u.mg.get(k) || [u.mk.get(k)]; g.push(i); u.mg.set(k, g); } else u.mk.set(k, i); }
   },
   rec(u, i) {
     const C = u.C, D = u.D;
-    const r = { idpel: C.idpel[i], nokwh: C.nokwh[i], nama: C.nama[i], alamat: C.alamat[i], merek: D['4'][C.merek[i]], tahun: C.tahun[i], tarif: D['6'][C.tarif[i]], daya: C.daya[i], kab: D['8'][C.kab[i]], kec: D['9'][C.kec[i]], kel: D['10'][C.kel[i]], gardu: D['11'][C.gardu[i]], jenis: D['12'][C.jenis[i]], ulp: u.head.ulp, src: 'DIL' };
+    const r = { idpel: C.idpel[i], nokwh: C.nokwh[i], nama: C.nama[i], alamat: C.alamat[i], merek: D['4'][C.merek[i]], tahun: C.tahun[i], tarif: D['6'][C.tarif[i]], daya: C.daya[i], kab: D['8'][C.kab[i]], kec: D['9'][C.kec[i]], kel: D['10'][C.kel[i]], gardu: D['11'][C.gardu[i]], jenis: D['12'][C.jenis[i]], ko: C.ko[i], ulp: u.head.ulp, src: 'DIL' };
     const m = this.manual.get(r.idpel); // koreksi petugas menimpa data DIL
     return m ? { ...r, ...m, dil: r, src: 'EDIT' } : r;
   },
@@ -190,13 +191,17 @@ const CUST = {
     const dict = {}, dmap = {}; dk.forEach(k => { dict[k] = []; dmap[k] = new Map(); });
     const di = (k, v) => { v = String(v == null ? '' : v).trim().toUpperCase(); let i = dmap[k].get(v); if (i == null) { i = dict[k].length; dict[k].push(v); dmap[k].set(v, i); } return i; };
     const clean = v => String(v == null ? '' : v).replace(/[\t\r\n]+/g, ' ').trim().toUpperCase();
+    const titik = r => { // TIKOR "lat,lon" atau kolom X/Y terpisah; di luar wilayah Medan Utara diabaikan
+      let t = String(r.tikor || '').split(/[,;]/); if (t.length !== 2) t = [String(r.kx || '').replace(',', '.'), String(r.ky || '').replace(',', '.')];
+      let [a, b] = t.map(Number); if (a > 97 && b < 5) [a, b] = [b, a]; return a > 3.3 && a < 4.1 && b > 98.3 && b < 99.1 ? a.toFixed(6) + ',' + b.toFixed(6) : '';
+    };
     const lines = []; const seen = new Set();
     for (const r of rows) {
       const id = String(r.idpel || '').replace(/\D/g, ''); if (!id || seen.has(id)) continue; seen.add(id);
-      lines.push([id, String(r.nokwh || '').replace(/\D/g, ''), clean(r.nama), clean(r.alamat), di('4', r.merek), clean(r.tahun), di('6', r.tarif), clean(r.daya), di('8', r.kab), di('9', r.kec), di('10', r.kel), di('11', r.gardu), di('12', r.jenis || 'PRABAYAR')].join('\t'));
+      lines.push([id, String(r.nokwh || '').replace(/\D/g, ''), clean(r.nama), clean(r.alamat), di('4', r.merek), clean(r.tahun), di('6', r.tarif), clean(r.daya), di('8', r.kab), di('9', r.kec), di('10', r.kel), di('11', r.gardu), di('12', r.jenis || 'PRABAYAR'), titik(r)].join('\t'));
     }
     if (!lines.length) throw new Error('Tidak ada baris dengan IDPEL yang valid.');
-    const head = { ulp: U.name, unit: '', n: lines.length, cols: ['idpel', 'nokwh', 'nama', 'alamat', 'merek', 'tahun', 'tarif', 'daya', 'kab', 'kec', 'kel', 'gardu', 'jenis'], dict };
+    const head = { ulp: U.name, unit: '', n: lines.length, cols: ['idpel', 'nokwh', 'nama', 'alamat', 'merek', 'tahun', 'tarif', 'daya', 'kab', 'kec', 'kel', 'gardu', 'jenis', 'koordinat'], dict };
     const bytes = fflate.gzipSync(new TextEncoder().encode(JSON.stringify(head) + '\n' + lines.join('\n')), { level: 6 });
     await IDB.kv('pack:' + U.slug, { bytes });
     const pi = (await IDB.kv('packIndex')) || {}; pi[U.slug] = { ulp: U.name, slug: U.slug, n: lines.length, bytes: bytes.length, source: source || 'Impor', at: Date.now() }; await IDB.kv('packIndex', pi);
@@ -208,7 +213,7 @@ const CUST = {
     while ((m = re.exec(text))) {
       const slug = m[1]; if (!ULPS.some(u => u.slug === slug)) continue;
       const bytes = this.b64ToBytes(m[2]); const txt = await this.gunzip(bytes); const head = JSON.parse(txt.slice(0, txt.indexOf('\n')));
-      await IDB.kv('pack:' + slug, { bytes }); pi[slug] = { ulp: head.ulp, slug, n: head.n, bytes: bytes.length, source: 'Paket SIGAP (.js)', at: Date.now() }; delete this.ulps[slug]; n += head.n;
+      await IDB.kv('pack:' + slug, { bytes }); pi[slug] = { ulp: head.ulp, slug, n: head.n, bytes: bytes.length, source: 'Paket SIGAP (.js)', tanggal: head.tanggal || '', at: Date.now() }; delete this.ulps[slug]; n += head.n;
     }
     if (!n) throw new Error('File bukan paket data SIGAP-GM.');
     await IDB.kv('packIndex', pi); return n;
@@ -231,6 +236,29 @@ const CUST = {
     return null;
   },
   /* cari IDPEL/No. meter di SEMUA ULP: ULP yang belum dimuat dibuka otomatis */
+  /* semua pelanggan dengan IDPEL / nomor meter persis q (nomor meter bisa ganda di DIL) */
+  semua(q) {
+    const d = String(q || '').replace(/\D/g, ''), k = this.normK(d), out = new Map(); if (!k) return [];
+    for (const u of Object.values(this.ulps)) { this.idx(u); if (u.mi.has(d)) return [this.rec(u, u.mi.get(d))]; }
+    for (const m of this.manual.values()) if (m.idpel === d || this.normK(m.nokwh) === k) out.set(m.idpel, m);
+    for (const u of Object.values(this.ulps)) for (const i of u.mg.get(k) || (u.mk.has(k) ? [u.mk.get(k)] : [])) { const r = this.rec(u, i); if (!out.has(r.idpel)) out.set(r.idpel, r); }
+    return [...out.values()];
+  },
+  /* calon nomor meter dari isi barcode: bisa diawali/diakhiri kode pabrik, jadi dicocokkan ke database */
+  calonMeter(teks) {
+    const s = String(teks || ''), out = []; const add = x => { if (x.length >= 5 && !out.includes(x)) out.push(x); };
+    const run = (s.match(/\d{5,}/g) || []).sort((a, b) => b.length - a.length); run.filter(x => x.length === 11).forEach(add); run.forEach(add);
+    const d = s.replace(/\D/g, ''); if (d.length <= 12) add(d);
+    for (const x of run) if (x.length > 11) for (let i = 0; i + 11 <= x.length; i++) add(x.slice(i, i + 11));
+    return out;
+  },
+  adaMeter(teks) { return this.calonMeter(teks).some(c => this.semua(c).length); },
+  async dariBarcode(teks, onp) {
+    const c = this.calonMeter(teks); if (!c.length) return { no: '', list: [] };
+    for (const x of c) { const l = this.semua(x); if (l.length) return { no: x, list: l }; }
+    for (const x of c.slice(0, 2)) if (await this.lookupAll(x, onp)) return { no: x, list: this.semua(x) };
+    return { no: c[0], list: [] };
+  },
   async lookupAll(q, onp) {
     let r = this.lookup(q); if (r) return r;
     const d = String(q || '').replace(/\D/g, ''); if (d.length < 6) return null;
@@ -284,6 +312,62 @@ const CUST = {
     return m;
   },
   total() { let m = 0; for (const x of this.manual.values()) if (x.src === 'MANUAL') m++; return Object.values(this.ulps).reduce((a, u) => a + u.n, 0) + m; }
+};
+
+/* ---------- Database pelanggan di server: Pengawas mengirim sekali, semua perangkat mengunduh otomatis ---------- */
+const DBS = {
+  BAGIAN: 1048576,
+  srv() { return LS.get('dbSrv', {}) || {}; },
+  set(db) { if (db) LS.set('dbSrv', db); },
+  perlu(slug, imp) {
+    const s = this.srv()[slug]; if (!s || !SYNC.url() || !NET.online()) return false;
+    if (imp) return imp.srv !== s.ver && (!!imp.srv || (imp.at || 0) < s.at);
+    const b = self.SIGAP_INDEX || {}; return !!b.demo || String(b.tanggal || '') < String(s.tanggal || '');
+  },
+  async ambil(slug, onp) {
+    const s = this.srv()[slug]; if (!s) throw new Error('Database ULP ini belum ada di server.');
+    const parts = []; let len = 0;
+    for (let i = 0; i < s.np; i++) { // tiap potongan disimpan, jadi sinyal putus tidak mengulang dari awal
+      const k = `dbp:${slug}:${i}`; let p = await IDB.kv(k);
+      if (!p || p.ver !== s.ver) {
+        let g; for (let c = 0; c < 3; c++) { try { p = { ver: s.ver, b: CUST.b64ToBytes((await SYNC.call({ action: 'dbPart', slug, ver: s.ver, i }, 90000)).data) }; g = null; break; } catch (e) { g = e; await sleep(1500 * (c + 1)); } }
+        if (g) throw g; await IDB.kv(k, p);
+      }
+      parts.push(p.b); len += p.b.length; onp && onp((i + 1) / s.np * 100, `Mengunduh database ${titleCase(ulpBy(slug).name)} ${i + 1}/${s.np}`);
+    }
+    const bytes = new Uint8Array(len); let o = 0; for (const b of parts) { bytes.set(b, o); o += b.length; }
+    const hapus = async () => { for (let i = 0; i < s.np; i++) await IDB.del('kv', `dbp:${slug}:${i}`); };
+    let head; try { const t = await CUST.gunzip(bytes); head = JSON.parse(t.slice(0, t.indexOf('\n'))); } catch (e) { await hapus(); throw new Error('Unduhan database rusak, akan diulang otomatis.'); }
+    if (len !== s.bytes || head.n !== s.n) { await hapus(); throw new Error('Unduhan database tidak lengkap, akan diulang otomatis.'); }
+    await IDB.kv('pack:' + slug, { bytes });
+    const pi = (await IDB.kv('packIndex')) || {}; pi[slug] = { ulp: ulpBy(slug).name, slug, n: s.n, bytes: len, source: 'Server', tanggal: s.tanggal || '', srv: s.ver, at: Date.now() }; await IDB.kv('packIndex', pi);
+    await hapus(); return s.n;
+  },
+  jalan: null,
+  /* latar belakang: ULP petugas ini + ULP lain yang sudah pernah dimuat */
+  auto() {
+    if (this.jalan || !AUTH.me) return this.jalan;
+    return this.jalan = (async () => {
+      const want = new Set([ulpBy(AUTH.me.ulp).slug, ...CUST.loaded()]);
+      for (const slug of want) {
+        const pi = (await IDB.kv('packIndex')) || {}; if (!this.perlu(slug, pi[slug])) continue;
+        try { const n = await this.ambil(slug); delete CUST.ulps[slug]; await CUST.load(slug); UI.toast(`Database pelanggan ${titleCase(ulpBy(slug).name)} diperbarui: ${fmtN(n)} pelanggan`, 'ok'); if (['dash', 'pelanggan'].includes(UI.view) && !$('.mdl')) UI.rerender(); } catch (e) { console.warn(e); }
+      }
+    })().finally(() => { this.jalan = null; });
+  },
+  async kirim(slug, onp) {
+    let p = await IDB.kv('pack:' + slug), b = p && p.bytes;
+    if (!b) { if ((self.SIGAP_INDEX || {}).demo !== false && (self.SIGAP_INDEX || {}).demo) throw new Error('Data demo tidak dikirim. Impor DIL dulu.'); self.SIGAP_DATA = self.SIGAP_DATA || {}; await CUST.loadScript('data/' + slug + '.js'); b = CUST.b64ToBytes(self.SIGAP_DATA[slug]); delete self.SIGAP_DATA[slug]; }
+    const t = await CUST.gunzip(b), head = JSON.parse(t.slice(0, t.indexOf('\n'))), ver = uid(), np = Math.ceil(b.length / this.BAGIAN);
+    for (let i = 0; i < np; i++) {
+      const u = b.subarray(i * this.BAGIAN, (i + 1) * this.BAGIAN); let bin = ''; for (let j = 0; j < u.length; j += 32768) bin += String.fromCharCode.apply(null, u.subarray(j, j + 32768));
+      const data = btoa(bin); let g; for (let c = 0; c < 3; c++) { try { await SYNC.call({ action: 'dbPut', slug, ver, i, data }, 120000); g = null; break; } catch (e) { g = e; await sleep(2000 * (c + 1)); } } if (g) throw g;
+      onp && onp((i + 1) / np * 100);
+    }
+    const r = await SYNC.call({ action: 'dbSet', slug, ver, np, n: head.n, bytes: b.length, tanggal: head.tanggal || ymd(Date.now()) }, 60000); this.set(r.db);
+    const pi = (await IDB.kv('packIndex')) || {}; if (pi[slug]) { pi[slug].srv = ver; await IDB.kv('packIndex', pi); }
+    return head.n;
+  }
 };
 
 /* ---------- Koneksi ---------- */
@@ -408,7 +492,8 @@ const PHOTO = {
     return c;
     function rr(x, a, b, w, h, r) { x.beginPath(); x.moveTo(a + r, b); x.arcTo(a + w, b, a + w, b + h, r); x.arcTo(a + w, b + h, a, b + h, r); x.arcTo(a, b + h, a, b, r); x.arcTo(a, b, a + w, b, r); x.closePath(); }
   },
-  async save(entryId, kind, data) { const p = { id: uid(), entryId, kind, data, size: Math.round(data.length * .75), driveId: null, uploaded: false, at: Date.now() }; await IDB.put('photos', p); return p.id; },
+  async save(entryId, kind, data) { const p = { id: uid(), entryId, kind, data, size: Math.round(data.length * .75), driveId: null, uploaded: false, at: Date.now() }; await IDB.put('photos', p); if (LS.get('fotoQ', null)) LS.set('fotoQ', [...LS.get('fotoQ', []), p.id]); return p.id; },
+  async antre() { let q = LS.get('fotoQ', null); if (!q) { q = (await IDB.all('photos')).filter(p => !p.uploaded && p.data).map(p => p.id); LS.set('fotoQ', q); } return q; },
   cache: new Map(),
   async get(id) {
     if (!id) return null; if (this.cache.has(id)) return this.cache.get(id);
@@ -420,9 +505,23 @@ const PHOTO = {
 };
 
 /* ---------- Entri / Tiket ---------- */
+const TANPA_T = new Set(['_t', 'updatedAt', 'sync', 'syncedAt', 'history']);
+/* Gabung dua versi tiket per kolom: perubahan terbaru tiap kolom menang, riwayat disatukan. Sama dengan gabung_ di server/Code.gs. */
+function gabungTiket(a, b) {
+  if (!a || !b) return a || b;
+  const n = (b.updatedAt || 0) >= (a.updatedAt || 0) ? b : a, o = n === b ? a : b, tn = n._t || {}, to = o._t || {}, r = { ...o, ...n }, t = { ...to, ...tn };
+  for (const k of Object.keys(to)) if (to[k] > (tn[k] || 0)) { if (k in o) r[k] = o[k]; else delete r[k]; t[k] = to[k]; }
+  const h = new Map(); for (const x of [...(o.history || []), ...(n.history || [])]) h.set(x.at + '|' + x.by + '|' + x.act, x);
+  r.history = [...h.values()].sort((x, y) => x.at - y.at); r._t = t; return r;
+}
 const ENT = {
   async all() { return (await IDB.all('entries')).filter(e => !e.deleted).sort((a, b) => b.createdAt - a.createdAt); },
-  async save(e, markDirty = true) { e.updatedAt = Date.now(); if (markDirty) e.sync = 'pending'; await IDB.put('entries', e); SYNC.kick(); return e; },
+  async save(e, markDirty = true) {
+    // catat waktu ubah PER KOLOM; waktu selalu maju walau jam HP salah, jadi perubahan tidak pernah kalah oleh versi lama
+    const lama = await IDB.get('entries', e.id), t = Math.max(SYNC.now(), ((lama && lama.updatedAt) || 0) + 1); e._t = { ...((lama && lama._t) || {}), ...(e._t || {}) };
+    if (lama) for (const k of new Set([...Object.keys(lama), ...Object.keys(e)])) if (!TANPA_T.has(k) && JSON.stringify(lama[k]) !== JSON.stringify(e[k])) e._t[k] = t;
+    e.updatedAt = t; if (markDirty) e.sync = 'pending'; await IDB.put('entries', e); SYNC.kick(); return e;
+  },
   newNo(ulp) { const d = new Date(); return `GM-${ulpBy(ulp).code}-${String(d.getFullYear()).slice(2)}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${rnd4()}`; },
   scope(list) {
     const me = AUTH.me, role = AUTH.role(); if (!me) return [];
@@ -436,7 +535,8 @@ const ENT = {
 
 /* ---------- Sinkronisasi (Google Apps Script → Google Sheets + Drive) ---------- */
 const SYNC = {
-  busy: false, timer: null, lastMsg: '',
+  busy: false, lagi: false, timer: null, lama: false, gagal: 0, err: '',
+  now() { return Date.now() + (LS.get('geser', 0) || 0); }, // waktu server (jam HP bisa salah)
   url() { return (LS.get('serverUrl', null) ?? CFG.SERVER_URL ?? '').trim(); },
   key() { return (LS.get('syncKey', null) ?? CFG.SYNC_KEY ?? '').trim(); },
   // Kode pengaturan: satu teks/tautan berisi URL server + kunci, agar perangkat lain cukup tempel/klik
@@ -447,62 +547,96 @@ const SYNC = {
     let b = m[1].replace(/-/g, '+').replace(/_/g, '/'); while (b.length % 4) b += '=';
     let o; try { o = JSON.parse(decodeURIComponent(escape(atob(b)))); } catch (x) { throw new Error('Kode pengaturan rusak/terpotong — salin ulang seluruhnya'); }
     if (!o || !/^https:\/\/script\.google(usercontent)?\.com\//.test(o.u || '') || !o.k) throw new Error('Kode pengaturan tidak valid');
-    LS.set('serverUrl', o.u.trim()); LS.set('syncKey', String(o.k).trim()); LS.set('autoSync', true); LS.set('lastPull', 0); return o;
+    LS.set('serverUrl', o.u.trim()); LS.set('syncKey', String(o.k).trim()); LS.set('autoSync', true); LS.set('lastPull', 0); LS.set('rev', 0); LS.set('dbSrv', {}); this.lama = false; return o;
   },
   device() { let d = LS.get('device', null); if (!d) { d = 'DEV-' + rnd4() + rnd4(); LS.set('device', d); } return d; },
   async call(body, ms = 45000) {
     const u = this.url(); if (!u) throw new Error('URL server sinkron belum diatur (Pengaturan).');
     const ctl = self.AbortController ? new AbortController() : null; const to = setTimeout(() => ctl && ctl.abort(), ms);
     try {
-      const r = await fetch(u, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ ...body, key: this.key(), device: this.device(), user: AUTH.me ? AUTH.me.username : '' }), signal: ctl ? ctl.signal : undefined, redirect: 'follow' });
+      const r = await fetch(u, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ ...body, key: this.key(), device: this.device(), user: AUTH.me ? AUTH.me.username : '', role: AUTH.me ? AUTH.me.role : '', ulp: AUTH.me ? AUTH.me.ulp : '', v: CFG.APP_VERSION }), signal: ctl ? ctl.signal : undefined, redirect: 'follow' });
       const j = await r.json(); if (!j.ok) throw new Error(j.error || 'Server menolak'); return j;
     } finally { clearTimeout(to); }
   },
   kick() { clearTimeout(this.timer); this.timer = setTimeout(() => { if (LS.get('autoSync', true) && NET.online() && this.url()) this.run(true); }, 1200); },
   async pending() { return (await IDB.all('entries')).filter(e => e.sync === 'pending').length; },
-  async run(silent) {
-    if (this.busy) return; if (!NET.online()) { if (!silent) UI.toast('Mode Offline — data tetap aman di antrean lokal.', 'bad'); return; }
-    if (!this.url()) { if (!silent) UI.toast('Server sinkron belum diatur. Pengawas dapat mengisinya di menu Pengaturan.', 'bad'); return; }
-    this.busy = true; UI.syncState(true);
+  /* pantau ringan: hanya menanyakan nomor versi data; sinkron penuh dijalankan bila ada yang berubah */
+  async cek() {
+    if (this.busy || this.lama || !AUTH.me || !NET.online() || !this.url() || !LS.get('autoSync', true)) return;
     try {
-      // 1) foto yang belum terunggah (bertahap agar ringan)
-      const photos = (await IDB.all('photos')).filter(p => !p.uploaded && p.data);
-      for (let i = 0; i < photos.length; i += 3) {
-        const chunk = photos.slice(i, i + 3);
-        const r = await this.call({ action: 'photos', photos: chunk.map(p => ({ id: p.id, entryId: p.entryId, kind: p.kind, data: p.data })) }, 90000);
-        for (const p of chunk) { p.uploaded = true; p.driveId = (r.map || {})[p.id] || p.driveId; await IDB.put('photos', p); }
-      }
-      // 2) entri, pengguna, pelanggan manual, koordinat referensi
+      const t0 = Date.now(), r = await this.call({ action: 'cek', antre: await this.pending() }, 20000); this.jam(r, t0); if (r.tim) LS.set('tim', r.tim);
+      if (r.rev !== LS.get('rev', 0) || r.dbRev !== LS.get('dbRev', 0)) this.run(true); else if (this.err) { this.err = ''; UI.netUI(); }
+    } catch (e) { if (/tidak dikenal/i.test(e.message)) this.lama = true; }
+  },
+  jam(r, t0) { if (r.serverTime) LS.set('geser', Math.round(r.serverTime - (t0 + Date.now()) / 2)); },
+  async run(silent) {
+    if (this.busy) { this.lagi = true; return; }
+    if (!NET.online()) { if (!silent) UI.toast('Mode Offline — data tetap aman di antrean lokal.', 'bad'); return; }
+    if (!this.url()) { if (!silent) UI.toast('Server sinkron belum diatur. Pengawas dapat mengisinya di menu Pengaturan.', 'bad'); return; }
+    this.busy = true; this.lagi = false; UI.syncState(true); let kabar = [], baru = 0;
+    try {
+      // 1) tiket, akun, pelanggan manual, koordinat — lebih dulu, supaya peran lain segera menerima
       const ents = (await IDB.all('entries')).filter(e => e.sync === 'pending');
       const users = (await IDB.all('users')).filter(u => u.dirty && !u.guest);
       const manual = (await IDB.all('manual')).filter(m => m.dirty);
       const coords = (await IDB.all('coords')).filter(m => m.dirty);
-      const since = LS.get('lastPull', 0);
-      const r = await this.call({ action: 'sync', since, entries: ents.map(e => { const o = { ...e }; delete o.sync; return o; }), users: users.map(u => { const o = { ...u }; delete o.dirty; return o; }), manual: manual.map(m => { const o = { ...m }; delete o.dirty; return o; }), coords: coords.map(m => { const o = { ...m }; delete o.dirty; return o; }) }, 90000);
+      const since = LS.get('lastPull', 0), bersih = (m, ...x) => { const o = { ...m }; x.forEach(k => delete o[k]); return o; };
+      const t0 = Date.now(), r = await this.call({ action: 'sync', since, antre: 0, entries: ents.map(e => bersih(e, 'sync', 'syncedAt')), users: users.map(u => bersih(u, 'dirty')), manual: manual.map(m => bersih(m, 'dirty')), coords: coords.map(m => bersih(m, 'dirty')) }, 90000);
+      this.jam(r, t0);
       for (const e of ents) { const cur = await IDB.get('entries', e.id); if (cur && cur.updatedAt === e.updatedAt) { cur.sync = 'synced'; cur.syncedAt = Date.now(); await IDB.put('entries', cur); } }
       for (const u of users) { const cur = await IDB.get('users', u.username); if (cur && cur.updatedAt === u.updatedAt) { delete cur.dirty; await IDB.put('users', cur); } }
-      for (const m of manual) { m.dirty = false; await IDB.put('manual', m); }
-      for (const m of coords) { m.dirty = false; await IDB.put('coords', m); }
-      await this.merge(r);
-      LS.set('lastPull', r.serverTime || Date.now()); LS.set('lastSync', Date.now());
-      if (!silent) UI.toast(`Sinkron berhasil · ${ents.length} data terkirim · ${(r.entries || []).length} data diterima`, 'ok');
+      for (const [s, L] of [['manual', manual], ['coords', coords]]) for (const m of L) { const cur = await IDB.get(s, m.idpel); if (cur && cur.at === m.at) { cur.dirty = false; await IDB.put(s, cur); } }
+      kabar = await this.merge(r, !since); baru = (r.entries || []).length;
+      LS.set('lastPull', r.serverTime || Date.now()); LS.set('lastSync', Date.now()); if (r.rev != null) LS.set('rev', r.rev); if (r.dbRev != null) { LS.set('dbRev', r.dbRev); DBS.set(r.db); } if (r.tim) LS.set('tim', r.tim);
+      // 2) foto menyusul bertahap; satu foto bermasalah tidak menahan data lain
+      let ids = await PHOTO.antre(), gagalFoto = 0;
+      for (let i = 0; i < ids.length; i += 3) {
+        const chunk = (await Promise.all(ids.slice(i, i + 3).map(x => IDB.get('photos', x)))).filter(p => p && p.data && !p.uploaded); let ok = ids.slice(i, i + 3);
+        if (chunk.length) try {
+          const f = await this.call({ action: 'photos', photos: chunk.map(p => ({ id: p.id, entryId: p.entryId, kind: p.kind, data: p.data })) }, 90000);
+          for (const p of chunk) { p.uploaded = true; p.driveId = (f.map || {})[p.id] || p.driveId; await IDB.put('photos', p); }
+        } catch (e) { console.warn(e); gagalFoto += chunk.length; ok = []; }
+        const s = new Set(ok); LS.set('fotoQ', LS.get('fotoQ', []).filter(x => !s.has(x)));
+      }
+      if (gagalFoto) throw new Error(`${gagalFoto} foto belum terkirim`);
+      this.gagal = 0; this.err = '';
+      if (!silent) UI.toast(`Sinkron berhasil · ${ents.length} data terkirim · ${baru} data diterima`, 'ok');
     } catch (e) {
-      console.warn(e); if (!silent) UI.toast('Sinkron gagal: ' + (e.name === 'AbortError' ? 'waktu habis' : e.message), 'bad');
+      console.warn(e); this.err = e.name === 'AbortError' ? 'waktu habis' : e.message === 'Failed to fetch' ? 'server tidak terjangkau' : e.message; this.gagal++;
+      if (!silent) UI.toast('Sinkron gagal: ' + this.err, 'bad');
+      clearTimeout(this.timer); this.timer = setTimeout(() => { if (LS.get('autoSync', true)) this.run(true); }, Math.min(300e3, 5000 * 3 ** (this.gagal - 1))); // coba lagi: 5, 15, 45 dtk … maks 5 menit
     } finally {
-      this.busy = false; UI.syncState(false); UI.refreshCounts();
+      this.busy = false; UI.syncState(false); UI.netUI(); UI.refreshCounts();
       const formOpen = UI.view === 'entri' || (UI.view === 'tugas' && UI.arg && UI.arg.id) || UI.view === 'settings' || document.querySelector('.mdl');
       if (!formOpen && ['dash', 'verif', 'tugas', 'riwayat'].includes(UI.view)) UI.rerender();
+      if (kabar.length) UI.kabar(kabar);
+      if (this.lagi && !this.err) this.kick();
+      DBS.auto();
     }
   },
-  async merge(r) {
-    for (const e of r.entries || []) { const cur = await IDB.get('entries', e.id); if (!cur || (cur.sync !== 'pending' && (e.updatedAt || 0) >= (cur.updatedAt || 0)) || (cur.sync === 'pending' && (e.updatedAt || 0) > (cur.updatedAt || 0))) { e.sync = 'synced'; await IDB.put('entries', e); } }
+  /* simpan data dari server; kembalikan kabar yang penting bagi peran yang sedang masuk */
+  async merge(r, pertama) {
+    const kabar = [], me = AUTH.me, role = me && AUTH.role(), sel = me && LS.get('ulpSel', me.ulp);
+    for (const e of r.entries || []) {
+      const cur = await IDB.get('entries', e.id), tunggu = cur && cur.sync === 'pending';
+      const x = tunggu ? gabungTiket(e, cur) : e; x.sync = tunggu ? 'pending' : 'synced'; await IDB.put('entries', x);
+      const akhir = (e.history || [])[(e.history || []).length - 1];
+      if (!me || pertama || e.deleted || (akhir && akhir.by === me.username)) continue;
+      const ubah = !cur || cur.status !== e.status;
+      if (role === 'pengawas' && (sel === 'SEMUA' || e.ulp === sel)) { if (!cur && e.status === ST.BARU) kabar.push(`Laporan baru: ${e.noTiket} · ${e.nama}`); else if (cur && ubah) kabar.push(`${e.noTiket}: ${e.status}`); }
+      if (role === 'harmet' && e.assignedTo === me.username && (!cur || cur.assignedTo !== me.username)) kabar.push(`Tugas baru: ${e.noTiket} · ${e.nama}`);
+      if (role === 'yantek' && e.createdBy === me.username && cur && ubah) kabar.push(`${e.noTiket}: ${e.status}`);
+    }
     for (const u of r.users || []) { const cur = await IDB.get('users', u.username); if (!cur || (u.updatedAt || 0) > (cur.updatedAt || 0)) await IDB.put('users', u); }
-    for (const m of r.manual || []) { await IDB.put('manual', m); CUST.manual.set(m.idpel, m); }
+    for (const m of r.manual || []) { const cur = await IDB.get('manual', m.idpel); if (!cur || !cur.dirty || (m.at || 0) > (cur.at || 0)) { await IDB.put('manual', m); CUST.manual.set(m.idpel, m); } }
     for (const m of r.coords || []) { const cur = await IDB.get('coords', m.idpel); if (!cur || (m.at || 0) > (cur.at || 0)) await IDB.put('coords', m); }
+    return kabar;
   },
-  async pullUsers() { if (!NET.online() || !this.url()) return; try { const r = await this.call({ action: 'users' }, 8000); for (const u of r.users || []) { const cur = await IDB.get('users', u.username); if (!cur || (u.updatedAt || 0) > (cur.updatedAt || 0)) await IDB.put('users', u); } } catch (e) { } }
+  async pullUsers() { if (!NET.online() || !this.url()) return; try { const r = await this.call({ action: 'users' }, 8000); DBS.set(r.db); for (const u of r.users || []) { const cur = await IDB.get('users', u.username); if (!cur || (u.updatedAt || 0) > (cur.updatedAt || 0)) await IDB.put('users', u); } } catch (e) { } }
 };
-setInterval(async () => { if (AUTH.me && NET.online() && SYNC.url() && LS.get('autoSync', true)) { SYNC.run(true); } }, 90000);
+/* pantau tiap 20 dtk saat aplikasi terlihat, 60 dtk di latar; server versi lama: sinkron penuh tiap 90 dtk */
+setInterval(() => { const t = Date.now(), jeda = SYNC.lama ? 90e3 : document.hidden ? 60e3 : 20e3; if (t - (SYNC._cek || 0) < jeda - 500) return; SYNC._cek = t; if (SYNC.lama) { if (AUTH.me && NET.online() && SYNC.url() && LS.get('autoSync', true)) SYNC.run(true); } else SYNC.cek(); }, 5000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { SYNC._cek = Date.now(); SYNC.cek(); } });
 
 /* ---------- Penanganan galat global: tampil sebagai notifikasi, tidak membuat aplikasi macet ---------- */
 addEventListener('error', e => { try { console.error(e.error || e.message); if (self.UI && UI.toast && e.message && !/ResizeObserver|Script error/i.test(e.message)) UI.toast('Terjadi kesalahan: ' + e.message, 'bad'); } catch (x) { } });

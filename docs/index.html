@@ -220,6 +220,7 @@ table.t th{color:var(--mute);font-weight:600;font-size:13px}
 .mdl .hd h3{flex:1;font-size:18px}
 .cam video,.cam canvas{width:100%;border-radius:12px;background:#000;max-height:60vh;object-fit:contain}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom));z-index:80;background:#0f2147;border:1px solid var(--acc);color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;box-shadow:0 10px 30px rgba(0,0,0,.5);max-width:92vw}
+.cam.scan{position:relative}.bidik{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}.bidik.hide{display:none}.bidik i{width:86%;height:38%;border:3px solid #22d3ee;border-radius:14px;box-shadow:0 0 0 999px rgba(2,8,20,.35);clip-path:inset(-999px)}.cam.scan{overflow:hidden;border-radius:12px}.dot2{width:10px;height:10px;border-radius:50%;background:#64748b;flex:none}.dot2.on{background:#22c55e}#timCard summary{cursor:pointer;min-height:28px}
 .toast.bad{border-color:var(--bad)}
 .toast.ok{border-color:var(--ok)}
 .prog{height:8px;background:var(--line);border-radius:8px;overflow:hidden}
@@ -306,6 +307,7 @@ html[data-theme=light] .nb i{background:#e2e8f0}
 <script src="data/index.js"></script>
 <script src="config.js"></script>
 <script src="core.js"></script>
+<script src="scan.js"></script>
 <script src="analytics.js"></script>
 <script src="app.js"></script>
 </body>
