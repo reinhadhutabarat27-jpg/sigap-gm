@@ -43,7 +43,7 @@ public class MainActivity extends Activity {
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
         s.setSupportZoom(false);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
-        s.setUserAgentString(s.getUserAgentString() + " SIGAPGM-Android/2.3");
+        s.setUserAgentString(s.getUserAgentString() + " SIGAPGM-Android/2.4");
         web.addJavascriptInterface(new Bridge(), "SigapAndroid");
         web.setWebViewClient(new WebViewClient() {
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
@@ -144,7 +144,7 @@ public class MainActivity extends Activity {
     }
 
     @Override public void onBackPressed() {
-        web.evaluateJavascript("(function(){var m=document.querySelector('.mdl');if(m){m.remove();return 'm'}if(window.UI&&UI.view&&UI.view!=='dash'&&document.getElementById('app')&&!document.getElementById('app').classList.contains('hide')){UI.go('dash');return 'd'}return 'x'})()", new ValueCallback<String>() {
+        web.evaluateJavascript("(function(){var L=document.querySelectorAll('.mdl'),m=L[L.length-1];if(m){var x=m.querySelector('[data-x]');if(x)x.click();else m.remove();return 'm'}if(window.UI&&UI.view&&UI.view!=='dash'&&document.getElementById('app')&&!document.getElementById('app').classList.contains('hide')){UI.go('dash');return 'd'}return 'x'})()", new ValueCallback<String>() {
             public void onReceiveValue(String v) { if (v != null && v.contains("x")) MainActivity.super.onBackPressed(); }
         });
     }
@@ -178,7 +178,7 @@ public class MainActivity extends Activity {
                 }
             } catch (Exception e) { toast("Gagal menyimpan: " + e.getMessage()); return ""; }
         }
-        @JavascriptInterface public String version() { return "2.3.0"; }
+        @JavascriptInterface public String version() { return "2.4.0"; }
     }
     void openFile(Uri u, String mime) {
         try { Intent i = new Intent(Intent.ACTION_VIEW); i.setDataAndType(u, mime); i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION); startActivity(Intent.createChooser(i, "Buka file")); } catch (Exception e) { }
