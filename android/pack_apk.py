@@ -12,7 +12,7 @@ for d, _, fs in os.walk(os.path.join(here, 'res-compiled')):
         p = os.path.join(d, f); items.append(('res/' + os.path.relpath(p, os.path.join(here, 'res-compiled')), p, False))
 for d, _, fs in sorted(os.walk(www)):
     for f in sorted(fs):
-        if f in SKIP or f.endswith('.map') or os.path.relpath(d, www).split(os.sep)[0] == 'download': continue
+        if f in SKIP or f.endswith('.map') or os.path.relpath(d, www).split(os.sep)[0] in ('download', 'pena-lbkb'): continue
         p = os.path.join(d, f); rel = os.path.relpath(p, www).replace(os.sep, '/')
         items.append(('assets/www/' + rel, p, not f.endswith(('.png', '.jpg', '.mp4'))))
 with zipfile.ZipFile(out, 'w') as z:
