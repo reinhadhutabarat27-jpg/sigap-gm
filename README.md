@@ -1,6 +1,6 @@
 # SIGAP-GM — Sistem Informasi Gangguan & Penanganan Meter
 
-**v2.3.0 · Open source (MIT) · Web + Android · Offline-first · Tanpa akun Google / Gmail**
+**v2.4.0 · Open source (MIT) · Web + Android · Offline-first · Tanpa akun Google / Gmail**
 
 Aplikasi lapangan untuk mencatat gangguan kWh meter, verifikasi Pengawas, penugasan ke Petugas Harmet, dan pemantauan penyelesaian — lengkap dengan GPS, foto ber-cap waktu, peta sebaran, dan ekspor Excel dengan foto di dalam sel.
 
@@ -8,8 +8,8 @@ Aplikasi lapangan untuk mencatat gangguan kWh meter, verifikasi Pengawas, penuga
 |---|---|
 | Aplikasi web | https://reinhadhutabarat27-jpg.github.io/sigap-gm/ |
 | Halaman unduhan | https://reinhadhutabarat27-jpg.github.io/sigap-gm/download/ |
-| APK Android | https://reinhadhutabarat27-jpg.github.io/sigap-gm/download/SIGAP-GM-v2.3.0.apk |
-| Windows (offline) | https://reinhadhutabarat27-jpg.github.io/sigap-gm/download/SIGAP-GM-v2.3.0-Windows.zip — ekstrak, klik dua kali `Jalankan SIGAP-GM.bat` |
+| APK Android | https://reinhadhutabarat27-jpg.github.io/sigap-gm/download/SIGAP-GM-v2.4.0.apk |
+| Windows (offline) | https://reinhadhutabarat27-jpg.github.io/sigap-gm/download/SIGAP-GM-v2.4.0-Windows.zip — ekstrak, klik dua kali `Jalankan SIGAP-GM.bat` |
 | Video database pelanggan | https://reinhadhutabarat27-jpg.github.io/sigap-gm/download/video-database.mp4 |
 | Video panduan | `docs/video/panduan-sigap-gm.mp4` (Full HD 1920×1080, simulasi APK Android + aplikasi web, narasi suara Bahasa Indonesia, ±3,5 menit) |
 
@@ -32,6 +32,13 @@ Akun petugas bawaan (segera ganti kata sandi lewat **Akun → Ganti Kata Sandi**
 1. **Yantek** — pelanggan → GPS → jenis gangguan/kunjungan/catatan (saran AI otomatis) → foto before & BA → simpan.
 2. **Pengawas** — verifikasi → tugaskan ke Harmet (atau tutup bila normal) → dasbor, peta, Excel.
 3. **Harmet** — tiket → navigasi Maps → GPS verifikasi → status & tindakan → foto after & BA → simpan.
+
+## Yang baru di v2.4.0
+- **Satu sinkron untuk Yantek, Harmet, dan Pengawas**: perubahan digabung per kolom (terbaru menang), riwayat disatukan. Tidak ada perubahan yang hilang walau jam HP salah, dua peran mengubah tiket yang sama, atau perangkat sempat offline. Perubahan peran lain masuk ±20 detik, dengan kabar laporan/tugas baru; gagal sinkron dicoba lagi otomatis.
+- **Pindai barcode / QR nomor meter** (opsional): form Yantek, pencarian pelanggan, pelanggan manual, meter baru Harmet, dan pencocokan meter terpasang. Kamera langsung atau foto, bekerja offline (BarcodeDetector bawaan, cadangan [ZXing](https://github.com/zxing-js/library), Apache-2.0).
+- **Database pelanggan lewat server**: Pengawas mengimpor DIL sekali → *Kirim database ke semua perangkat*; perangkat lain mengunduh otomatis dari Drive pribadi pemasang. Data asli tidak pernah ada di repositori ini.
+- Koordinat pelanggan dari DIL (`TIKOR PELANGGAN` / `KOORDINAT X,Y`), pilihan bila satu nomor meter tercatat di beberapa pelanggan, status sinkron tim, saran Harmet dengan tugas paling sedikit, penanda tiket lewat 24 jam.
+- **Memperbarui server**: ganti isi `Code.gs` → Simpan → Terapkan → Kelola penerapan → Edit → Versi baru → Terapkan (URL dan kunci tetap). Uji: `node tests/uji_server.cjs` atau jalankan `ujiServer` di editor.
 
 ## Yang baru di v2.3.0
 - **Server sinkron Google Drive** ditulis ulang (`server/Code.gs` v2.3): data semua perangkat terkumpul di Google Drive akun pemasang; lembar **Laporan** siap baca dengan tautan foto & lokasi Maps; foto per bulan; unggah ulang tidak membuat foto dobel; IDPEL berawalan nol aman; kunci sinkron acak (tidak ada di kode publik).
