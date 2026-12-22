@@ -1,207 +1,229 @@
 /**
- * SIGAP-GM — server sinkron v2.3 (Google Apps Script → Google Drive + Google Sheets)
- * Lisensi MIT. Dipasang SEKALI di akun Google pengelola (mis. akun Google Drive instansi).
- * Semua data petugas (entri gangguan, foto, pelanggan manual/koreksi, koordinat, akun)
- * tersimpan di Google Drive akun pemasang, di folder "SIGAP-GM Database".
- * Petugas TIDAK perlu login Google — aplikasi cukup tahu URL /exec + kunci sinkron.
+ * SIGAP-GM — Server Sinkron opsional (Google Apps Script)
+ * Aplikasi berjalan penuh tanpa server ini. Pasang hanya bila tiket ingin tergabung otomatis di Google Sheets & Drive.
  *
- * CARA PASANG (±5 menit, cukup sekali):
- *  1. Buka https://script.google.com dengan akun Google tujuan penyimpanan → "Proyek baru".
- *  2. Hapus isi Code.gs bawaan, tempel SELURUH file ini → Simpan (ikon disket). Beri nama "SIGAP-GM Server".
- *  3. Pilih fungsi `setup` di toolbar → Jalankan → "Tinjau izin" → pilih akun → Lanjutkan/Izinkan.
- *     (Bila muncul "Google belum memverifikasi aplikasi ini": Lanjutan → Buka SIGAP-GM Server.)
- *     Lihat "Log eksekusi": berisi tautan folder Drive, tautan Spreadsheet, dan KUNCI SINKRON.
- *  4. Terapkan → Penerapan baru → ikon gerigi → Aplikasi web.
- *       Jalankan sebagai : Saya (akun pemilik Drive)
- *       Yang memiliki akses: Siapa saja
- *     → Terapkan → salin "URL aplikasi web" (berakhiran /exec).
- *  5. Di aplikasi SIGAP-GM (akun Pengawas): Lainnya → Pengaturan & Sinkron → tempel URL + kunci
- *     → Simpan → Uji koneksi. Tekan "Bagikan ke perangkat lain" untuk menyebarkan pengaturan.
- *
- * Memperbarui kode: Terapkan → Kelola penerapan → ✏️ → Versi: Versi baru → Terapkan (URL tetap sama).
- * Mengganti kunci: jalankan fungsi `gantiKunci` lalu bagikan kunci baru ke semua perangkat.
+ * CARA PASANG (sekali saja):
+ *  1. Buka https://script.google.com dengan akun kantor → Proyek baru.
+ *  2. Ganti isi Code.gs bawaan dengan seluruh isi berkas ini, lalu Simpan.
+ *  3. Pilih fungsi "setup" → Jalankan → izinkan akses. Kunci sinkron acak dibuat dan disimpan di server.
+ *  4. Terapkan → Penerapan baru → Aplikasi web. Jalankan sebagai: Saya. Akses: Siapa saja. Buka alamat /exec sekali.
+ *  5. Google Drive → folder SIGAP-GM → "KODE SAMBUNGAN (RAHASIA).txt": salin kodenya ke aplikasi, Akun → Pengaturan & Sinkron → Uji koneksi.
+ *  Kunci bocor? Jalankan "gantiKunci", lalu pasang kode sambungan baru di tiap perangkat. Periksa server: jalankan "ujiServer".
  */
-var APP_NAME = 'SIGAP-GM Database';
-var VERSION = '2.3.0';
-var TABLES = ['entries', 'users', 'manual', 'coords', 'photos'];
-var LAPORAN_HEAD = ['No. Tiket', 'Tanggal Entri', 'ULP', 'IDPEL', 'No. Meter', 'Nama', 'Alamat', 'Tarif/Daya', 'Merek/Tahun',
-  'Jenis Gangguan', 'Catatan Yantek', 'Status Kunjungan', 'No. HP', 'Status', 'Yantek', 'Harmet', 'Selesai', 'Tindakan Harmet',
-  'Lokasi (Maps)', 'Foto Before', 'Foto BA', 'Foto After', 'Foto BA Pemeliharaan', 'Diperbarui', 'Terhapus'];
+var APP_NAME = 'SIGAP-GM Server';
+var APP_URL = 'https://reinhadhutabarat27-jpg.github.io/sigap-gm/';
 
-/* ---------- pemasangan ---------- */
-function setup() {
-  var r = init_();
-  Logger.log('================ SIGAP-GM SERVER SIAP ================');
-  Logger.log('Pemilik Drive   : ' + Session.getEffectiveUser().getEmail());
-  Logger.log('Folder Drive    : ' + r.folderUrl);
-  Logger.log('Spreadsheet     : ' + r.ssUrl);
-  Logger.log('KUNCI SINKRON   : ' + r.key);
-  Logger.log('Langkah berikut : Terapkan → Penerapan baru → Aplikasi web (Jalankan sebagai: Saya · Akses: Siapa saja)');
-  return r;
-}
-
-function gantiKunci() {
-  var k = newKey_(); PropertiesService.getScriptProperties().setProperty('SYNC_KEY', k);
-  Logger.log('KUNCI SINKRON BARU: ' + k + '  — perbarui di semua perangkat (Pengaturan & Sinkron).');
-  return k;
-}
-
-function newKey_() { return 'SGM-' + Utilities.getUuid().replace(/-/g, '').slice(0, 16).toUpperCase(); }
-function props_() { return PropertiesService.getScriptProperties(); }
-function key_() { return props_().getProperty('SYNC_KEY') || ''; }
-
-function init_() {
-  var p = props_();
-  if (!p.getProperty('SYNC_KEY')) p.setProperty('SYNC_KEY', newKey_());
-  var root = p.getProperty('ROOT') && tryFolder_(p.getProperty('ROOT'));
-  if (!root) { root = DriveApp.createFolder(APP_NAME); p.setProperty('ROOT', root.getId()); }
-  var ss = p.getProperty('SS') && trySS_(p.getProperty('SS'));
-  if (!ss) {
-    ss = SpreadsheetApp.create(APP_NAME);
-    try { DriveApp.getFileById(ss.getId()).moveTo(root); } catch (x) { }
-    p.setProperty('SS', ss.getId());
-  }
-  ensureSheets_(ss);
-  var foto = p.getProperty('FOTO') && tryFolder_(p.getProperty('FOTO'));
-  if (!foto) { foto = root.createFolder('Foto'); p.setProperty('FOTO', foto.getId()); }
-  p.setProperty('READY', VERSION);
-  return { key: p.getProperty('SYNC_KEY'), folderUrl: root.getUrl(), ssUrl: ss.getUrl() };
-}
-
-function ensureSheets_(ss) {
-  var first = ss.getSheets()[0];
-  if (!ss.getSheetByName('Laporan')) {
-    var lap = first.getName() === 'Sheet1' || first.getName() === 'Lembar1' ? first.setName('Laporan') : ss.insertSheet('Laporan', 0);
-    lap.appendRow(LAPORAN_HEAD); lap.setFrozenRows(1);
-    lap.getRange(1, 1, 1, LAPORAN_HEAD.length).setFontWeight('bold').setBackground('#0b3b8c').setFontColor('#ffffff');
-  }
-  TABLES.forEach(function (n) {
-    if (!ss.getSheetByName(n)) {
-      var sh = ss.insertSheet(n); sh.appendRow(['key', 'updatedAt', 'json', 'info']); sh.setFrozenRows(1);
-      try { sh.hideSheet(); } catch (x) { }
-    }
-  });
-}
-
-function tryFolder_(id) { try { var f = DriveApp.getFolderById(id); return f.isTrashed() ? null : f; } catch (x) { return null; } }
-function trySS_(id) { try { if (DriveApp.getFileById(id).isTrashed()) return null; return SpreadsheetApp.openById(id); } catch (x) { return null; } }
-function ss_() { return SpreadsheetApp.openById(props_().getProperty('SS')); }
-function out_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
-
-/* ---------- HTTP ---------- */
-function doGet() {
-  return out_({ ok: true, name: APP_NAME, version: VERSION, ready: !!props_().getProperty('READY'), info: 'Server sinkron SIGAP-GM aktif. Aplikasi mengirim data lewat POST.' });
+function doGet(e) {
+  try { var u = ScriptApp.getService().getUrl(), p = PropertiesService.getScriptProperties(); if (/\/exec$/.test(u) && p.getProperty('SYNC_KEY') && u !== p.getProperty('URL')) { p.setProperty('URL', u); withLock_(tulisKode_); } } catch (err) { console.error(err); }
+  var info = { ok: true, name: APP_NAME, serverTime: Date.now(), info: 'Gunakan POST dari aplikasi SIGAP-GM.' };
+  return ContentService.createTextOutput(JSON.stringify(info)).setMimeType(ContentService.MimeType.JSON);
 }
 
 function doPost(e) {
-  var lock = LockService.getScriptLock();
+  var out;
   try {
-    var b = JSON.parse((e && e.postData && e.postData.contents) || '{}');
-    if (!props_().getProperty('READY')) init_();
-    if (!b.key || b.key !== key_()) return out_({ ok: false, error: 'Kunci sinkron salah' });
-    if (!lock.tryLock(28000)) return out_({ ok: false, error: 'Server sibuk, coba lagi' });
-    var now = Date.now();
-    switch (b.action) {
-      case 'ping': return out_({ ok: true, name: APP_NAME, version: VERSION, owner: Session.getEffectiveUser().getEmail(), serverTime: now, folder: tryFolder_(props_().getProperty('ROOT')).getUrl(), stats: stats_() });
-      case 'users': return out_({ ok: true, users: readAll_('users', 0) });
-      case 'photos': return out_({ ok: true, map: savePhotos_(b.photos || []) });
-      case 'photo': return out_(getPhoto_(b.id));
-      case 'sync':
-        var ents = b.entries || [];
-        upsert_('entries', ents, 'id', function (x) { return [x.noTiket, x.status, x.idpel, x.nama].join(' | '); });
-        upsert_('users', b.users || [], 'username', function (x) { return x.role + ' | ' + x.ulp; });
-        upsert_('manual', b.manual || [], 'idpel', function (x) { return x.nama; });
-        upsert_('coords', b.coords || [], 'idpel', function (x) { return x.lat + ',' + x.lon; }, 'at');
-        if (ents.length) laporan_(ents);
-        var since = +b.since || 0;
-        return out_({ ok: true, serverTime: now, entries: readAll_('entries', since), users: readAll_('users', since), manual: readAll_('manual', since), coords: readAll_('coords', since) });
-      default: return out_({ ok: false, error: 'Aksi tidak dikenal' });
+    var req = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+    var kunci = PropertiesService.getScriptProperties().getProperty('SYNC_KEY');
+    if (!kunci) throw new Error('Server belum disiapkan: jalankan fungsi setup');
+    if (req.key !== kunci) throw new Error('Kunci sinkron salah');
+    switch (req.action) {
+      case 'ping': out = { ok: true, name: APP_NAME, version: '2.4', serverTime: Date.now(), spreadsheet: ss_().getUrl(), owner: 'folder SIGAP-GM', folder: folder_('SIGAP-GM').getUrl(), stats: { entries: readRows_('TIKET').length, photos: readRows_('FOTO').length } }; break;
+      case 'users': out = { ok: true, users: readJson_('USERS'), db: dbInfo_(), serverTime: Date.now() }; break;
+      case 'cek': out = { ok: true, rev: rev_(), dbRev: dbRev_(), tim: hadir_(req), serverTime: Date.now() }; break;
+      case 'dbPart': out = dbPart_(req); break;
+      case 'dbPut': out = withLock_(function () { return dbPut_(req); }); break;
+      case 'dbSet': out = withLock_(function () { return dbSet_(req); }); break;
+      case 'photos': out = withLock_(function () { return savePhotos_(req.photos || []); }); break;
+      case 'photo': out = getPhoto_(req.id); break;
+      case 'sync': out = withLock_(function () { return sync_(req); }); break;
+      default: throw new Error('Aksi tidak dikenal: ' + req.action);
     }
   } catch (err) {
-    return out_({ ok: false, error: String(err && err.message || err) });
-  } finally { try { lock.releaseLock(); } catch (x) { } }
-}
-
-/* ---------- tabel data (JSON per baris) ---------- */
-function upsert_(name, items, keyField, info, tsField) {
-  if (!items.length) return;
-  tsField = tsField || 'updatedAt';
-  var sh = ss_().getSheetByName(name); var data = sh.getDataRange().getValues(); var idx = {};
-  for (var i = 1; i < data.length; i++) idx[String(data[i][0])] = i + 1;
-  var srv = Date.now(); var add = [];
-  items.forEach(function (x) {
-    if (!x || x[keyField] == null || x[keyField] === '') return;
-    var k = String(x[keyField]); var ts = +x[tsField] || srv; x._srv = srv;
-    var row = ["'" + k, ts, JSON.stringify(x), String(info(x)).slice(0, 300)];
-    if (idx[k]) { if (ts >= +data[idx[k] - 1][1]) { sh.getRange(idx[k], 1, 1, 4).setValues([row]); data[idx[k] - 1] = row; } }
-    else if (idx['+' + k] != null) { add[idx['+' + k]] = row; }
-    else { idx['+' + k] = add.length; add.push(row); }
-  });
-  if (add.length) sh.getRange(sh.getLastRow() + 1, 1, add.length, 4).setValues(add);
-}
-
-function readAll_(name, since) {
-  var data = ss_().getSheetByName(name).getDataRange().getValues(); var out = [];
-  for (var i = 1; i < data.length; i++) { try { var o = JSON.parse(data[i][2]); if (!since || (o._srv || 0) > since) out.push(o); } catch (x) { } }
-  return out;
-}
-
-function stats_() {
-  var ss = ss_(); var s = {};
-  TABLES.forEach(function (n) { s[n] = Math.max(0, ss.getSheetByName(n).getLastRow() - 1); });
-  return s;
-}
-
-/* ---------- lembar "Laporan" yang mudah dibaca manusia ---------- */
-function laporan_(ents) {
-  var sh = ss_().getSheetByName('Laporan'); var data = sh.getDataRange().getValues(); var idx = {};
-  for (var i = 1; i < data.length; i++) idx[String(data[i][0])] = i + 1;
-  var links = photoLinks_(); var add = [];
-  ents.forEach(function (e) {
-    if (!e || !e.noTiket) return;
-    var ft = function (id) { return id && links[id] ? links[id] : (id ? 'menunggu unggah' : ''); };
-    var row = [e.noTiket, d_(e.createdAt), e.ulp || '', "'" + (e.idpel || ''), "'" + (e.nokwh || ''), e.nama || '', e.alamat || '',
-      (e.tarif || '') + '/' + (e.daya || ''), ((e.merek || '') + ' ' + (e.tahun || '')).trim(), e.jenis || '', e.catatan || '', e.statusKunjungan || '', "'" + (e.hp || ''),
-      e.status || '', e.createdByName || e.createdBy || '', e.assignedName || '', d_(e.selesaiAt), e.h_catatan || '',
-      e.lat ? 'https://www.google.com/maps?q=' + e.lat + ',' + e.lon : '', ft(e.fotoBefore), ft(e.fotoBA), ft(e.fotoAfter), ft(e.fotoBAH), d_(e.updatedAt), e.deleted ? 'YA' : ''];
-    if (idx[e.noTiket]) sh.getRange(idx[e.noTiket], 1, 1, row.length).setValues([row]);
-    else if (idx['+' + e.noTiket] != null) add[idx['+' + e.noTiket]] = row;
-    else { idx['+' + e.noTiket] = add.length; add.push(row); }
-  });
-  if (add.length) sh.getRange(sh.getLastRow() + 1, 1, add.length, LAPORAN_HEAD.length).setValues(add);
-}
-
-function d_(t) { return t ? Utilities.formatDate(new Date(+t), 'Asia/Jakarta', 'yyyy-MM-dd HH:mm') : ''; }
-
-function photoLinks_() {
-  var data = ss_().getSheetByName('photos').getDataRange().getValues(); var m = {};
-  for (var i = 1; i < data.length; i++) { try { var o = JSON.parse(data[i][2]); m[o.id] = 'https://drive.google.com/file/d/' + o.driveId + '/view'; } catch (x) { } }
-  return m;
-}
-
-/* ---------- foto → Google Drive: SIGAP-GM Database/Foto/<tahun-bulan>/ ---------- */
-function subFolder_(parent, name) { var it = parent.getFoldersByName(name); return it.hasNext() ? it.next() : parent.createFolder(name); }
-
-function savePhotos_(photos) {
-  var sh = ss_().getSheetByName('photos'); var data = sh.getDataRange().getValues(); var have = {}; var map = {};
-  for (var i = 1; i < data.length; i++) { try { have[String(data[i][0])] = JSON.parse(data[i][2]).driveId; } catch (x) { } }
-  var month = subFolder_(tryFolder_(props_().getProperty('FOTO')), Utilities.formatDate(new Date(), 'Asia/Jakarta', 'yyyy-MM'));
-  photos.forEach(function (p) {
-    if (!p || !p.id) return;
-    if (have[p.id]) { map[p.id] = have[p.id]; return; }           // unggah ulang → tidak dobel
-    var m = String(p.data || '').match(/^data:(image\/[\w+.-]+);base64,(.*)$/); if (!m) return;
-    var f = month.createFile(Utilities.newBlob(Utilities.base64Decode(m[2]), m[1], (p.entryId || 'x') + '_' + (p.kind || 'foto') + '_' + p.id + '.jpg'));
-    sh.appendRow(["'" + p.id, Date.now(), JSON.stringify({ id: p.id, entryId: p.entryId, kind: p.kind, driveId: f.getId() }), p.kind]);
-    map[p.id] = have[p.id] = f.getId();
-  });
-  return map;
-}
-
-function getPhoto_(id) {
-  var data = ss_().getSheetByName('photos').getDataRange().getValues();
-  for (var i = 1; i < data.length; i++) if (String(data[i][0]) === String(id)) {
-    var o = JSON.parse(data[i][2]); var blob = DriveApp.getFileById(o.driveId).getBlob();
-    return { ok: true, id: id, entryId: o.entryId, kind: o.kind, driveId: o.driveId, data: 'data:' + blob.getContentType() + ';base64,' + Utilities.base64Encode(blob.getBytes()) };
+    out = { ok: false, error: String(err && err.message || err) };
   }
-  return { ok: false, error: 'Foto tidak ditemukan' };
+  return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
+}
+
+/* ---------- penyimpanan ---------- */
+var HEAD = {
+  TIKET: ['id', '_srv', 'updatedAt', 'noTiket', 'ulp', 'waktuEntri', 'petugasYantek', 'idpel', 'nokwh', 'nama', 'alamat', 'tarifDaya', 'hp', 'noGangguan', 'statusKunjungan', 'jenis', 'catatanYantek', 'lat', 'lon', 'akurasi', 'linkMaps', 'petugasHarmet', 'status', 'waktuSelesai', 'catatanHarmet', 'hapus', 'simulasi', 'json'],
+  USERS: ['id', '_srv', 'updatedAt', 'username', 'nama', 'role', 'ulp', 'aktif', 'json'],
+  MANUAL: ['id', '_srv', 'updatedAt', 'idpel', 'nokwh', 'nama', 'alamat', 'ulp', 'json'],
+  KOORDINAT: ['id', '_srv', 'updatedAt', 'idpel', 'lat', 'lon', 'akurasi', 'oleh', 'json'],
+  FOTO: ['id', 'entryId', 'kind', 'driveId', 'url', 'waktu']
+};
+function withLock_(fn) { var l = LockService.getScriptLock(); l.waitLock(30000); try { return fn(); } finally { l.releaseLock(); } }
+function folder_(name, parent) {
+  var it = parent ? parent.getFoldersByName(name) : DriveApp.getFoldersByName(name);
+  return it.hasNext() ? it.next() : (parent ? parent.createFolder(name) : DriveApp.createFolder(name));
+}
+var SS_ = null;
+function ss_() {
+  if (SS_) return SS_;
+  var p = PropertiesService.getScriptProperties(); var id = p.getProperty('SS_ID'); var ss = null;
+  if (id) ss = SpreadsheetApp.openById(id); // gagal dibuka = laporkan, jangan membuat database kosong baru
+  else {
+    ss = SpreadsheetApp.create('SIGAP-GM Database');
+    var root = folder_('SIGAP-GM'); DriveApp.getFileById(ss.getId()).moveTo(root);
+    p.setProperty('SS_ID', ss.getId());
+  }
+  Object.keys(HEAD).forEach(function (n) {
+    var sh = ss.getSheetByName(n);
+    if (!sh) { sh = ss.insertSheet(n); sh.getRange(1, 1, 1, HEAD[n].length).setValues([HEAD[n]]).setFontWeight('bold').setBackground('#0f2147').setFontColor('#ffffff'); sh.setFrozenRows(1); }
+  });
+  var s1 = ss.getSheetByName('Sheet1') || ss.getSheetByName('Lembar1'); if (s1 && ss.getSheets().length > 1) ss.deleteSheet(s1);
+  return SS_ = ss;
+}
+function photoFolder_() { return folder_('Foto', folder_('SIGAP-GM')); }
+function sheet_(n) { return ss_().getSheetByName(n); }
+function readRows_(n) { var sh = sheet_(n); var last = sh.getLastRow(); if (last < 2) return []; return sh.getRange(2, 1, last - 1, HEAD[n].length).getValues(); }
+function readJson_(n, since, juga) {
+  var jc = HEAD[n].length - 1; return readRows_(n).filter(function (r) { return !since || Number(r[1]) > since || (juga && juga[r[0]]); }).map(function (r) { try { return JSON.parse(r[jc]); } catch (e) { return null; } }).filter(Boolean);
+}
+/* ---------- penanda perubahan & perangkat aktif (dipantau aplikasi, tanpa membuka spreadsheet) ---------- */
+function rev_() { return Number(PropertiesService.getScriptProperties().getProperty('REV') || 0); }
+function naikRev_() { PropertiesService.getScriptProperties().setProperty('REV', String(Date.now())); }
+function hadir_(req) {
+  var c = CacheService.getScriptCache(), h = {}, t = Date.now(); try { h = JSON.parse(c.get('HADIR') || '{}'); } catch (e) { }
+  Object.keys(h).forEach(function (k) { if (t - h[k].at > 216e5) delete h[k]; });
+  if (req.device && req.user) h[String(req.device).slice(0, 20)] = { u: String(req.user).slice(0, 40), r: String(req.role || '').slice(0, 12), ulp: String(req.ulp || '').slice(0, 20), v: String(req.v || '').slice(0, 10), antre: Number(req.antre || 0), at: t };
+  try { c.put('HADIR', JSON.stringify(h), 21600); } catch (e) { }
+  return Object.keys(h).map(function (k) { return h[k]; });
+}
+/* ---------- database pelanggan (paket per ULP, dipotong-potong, tersimpan di Drive pribadi pemasang) ---------- */
+var DB_SLUG = ['medan-timur', 'belawan', 'helvetia', 'labuhan', 'denai', 'uji'];
+function dbBaca_(k) { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty(k) || '{}'); } catch (e) { return {}; } }
+function dbTulis_(k, v) { PropertiesService.getScriptProperties().setProperty(k, JSON.stringify(v)); }
+function dbRev_() { return Number(PropertiesService.getScriptProperties().getProperty('DBREV') || 0); }
+function dbInfo_() { var d = dbBaca_('DB'), o = {}; Object.keys(d).forEach(function (k) { var x = d[k]; o[k] = { ver: x.ver, n: x.n, bytes: x.bytes, tanggal: x.tanggal, np: x.parts.length, at: x.at }; }); return o; }
+function dbBuang_(ids) { (ids || []).forEach(function (id) { if (id) try { DriveApp.getFileById(id).setTrashed(true); } catch (e) { } }); }
+function dbCek_(req) { if (DB_SLUG.indexOf(req.slug) < 0) throw new Error('ULP tidak dikenal'); if (req.role && req.role !== 'pengawas') throw new Error('Hanya Pengawas yang dapat mengirim database'); }
+function dbPut_(req) {
+  dbCek_(req); var k = 'DBU_' + req.slug, u = dbBaca_(k), i = Number(req.i);
+  if (u.ver !== req.ver) { dbBuang_(u.parts); u = { ver: String(req.ver).slice(0, 40), parts: [] }; }
+  if (!(i >= 0 && i < 40)) throw new Error('Potongan tidak valid');
+  var f = folder_('Database Pelanggan', folder_('SIGAP-GM')).createFile(Utilities.newBlob(Utilities.base64Decode(req.data), 'application/octet-stream', req.slug + '.' + u.ver + '.' + i + '.bin'));
+  dbBuang_([u.parts[i]]); u.parts[i] = f.getId(); dbTulis_(k, u); return { ok: true, i: i };
+}
+function dbSet_(req) {
+  dbCek_(req); var k = 'DBU_' + req.slug, u = dbBaca_(k), np = Number(req.np), t = Date.now();
+  if (u.ver !== req.ver || !np || u.parts.length !== np || u.parts.some(function (x) { return !x; })) throw new Error('Potongan database belum lengkap');
+  var d = dbBaca_('DB'), lama = d[req.slug]; d[req.slug] = { ver: u.ver, n: Number(req.n), bytes: Number(req.bytes), tanggal: String(req.tanggal || '').slice(0, 10), parts: u.parts, at: t };
+  dbTulis_('DB', d); PropertiesService.getScriptProperties().deleteProperty(k); PropertiesService.getScriptProperties().setProperty('DBREV', String(t)); if (lama) dbBuang_(lama.parts); // versi lama masih bisa dipulihkan dari Sampah Drive 30 hari
+  return { ok: true, db: dbInfo_(), dbRev: t };
+}
+function dbPart_(req) {
+  var x = dbBaca_('DB')[req.slug]; if (!x || x.ver !== req.ver || !x.parts[Number(req.i)]) throw new Error('Database sudah diperbarui, ulangi unduhan');
+  return { ok: true, data: Utilities.base64Encode(DriveApp.getFileById(x.parts[Number(req.i)]).getBlob().getBytes()) };
+}
+/** Gabung dua versi tiket per kolom: perubahan terbaru tiap kolom menang, riwayat disatukan. Sama dengan gabungTiket di docs/core.js. */
+function gabung_(a, b) {
+  var n = (b.updatedAt || 0) >= (a.updatedAt || 0) ? b : a, o = n === b ? a : b, tn = n._t || {}, to = o._t || {}, r = Object.assign({}, o, n), t = Object.assign({}, to, tn), h = {};
+  Object.keys(to).forEach(function (k) { if (to[k] > (tn[k] || 0)) { if (k in o) r[k] = o[k]; else delete r[k]; t[k] = to[k]; } });
+  (o.history || []).concat(n.history || []).forEach(function (x) { h[x.at + '|' + x.by + '|' + x.act] = x; });
+  r.history = Object.keys(h).map(function (k) { return h[k]; }).sort(function (x, y) { return x.at - y.at; }); r._t = t; return r;
+}
+function upsert_(n, items, keyFn, rowFn, gabung) {
+  if (!items || !items.length) return 0;
+  var sh = sheet_(n); var rows = readRows_(n); var idx = {}; rows.forEach(function (r, i) { idx[String(r[0])] = i; });
+  var now = Date.now(), changed = 0, appends = [];
+  items.forEach(function (it) {
+    var k = String(keyFn(it)); var i = idx[k];
+    if (i === -1) return; // ganda dalam satu kiriman
+    if (i !== undefined && gabung && it._t) { var lama = null; try { lama = JSON.parse(rows[i][HEAD[n].length - 1]); } catch (e) { } if (lama) { it = gabung(lama, it); if (JSON.stringify(it) === JSON.stringify(lama)) return; } }
+    else if (i !== undefined && Number(rows[i][2] || 0) > Number(it.updatedAt || it.at || 0)) return; // versi server lebih baru
+    var row = [k, now, Number(it.updatedAt || it.at || now)].concat(rowFn(it)).concat([JSON.stringify(it)]).map(aman_);
+    if (i !== undefined) { sh.getRange(i + 2, 1, 1, row.length).setValues([row]); rows[i] = row; }
+    else { appends.push(row); idx[k] = -1; }
+    changed++;
+  });
+  if (appends.length) sh.getRange(sh.getLastRow() + 1, 1, appends.length, appends[0].length).setValues(appends);
+  if (changed) naikRev_();
+  return changed;
+}
+/** Teks yang diawali = + - @ bisa dijalankan sebagai rumus; paksa menjadi teks biasa. */
+function aman_(v) { return typeof v === 'string' && /^[=+\-@\t\r]/.test(v) ? "'" + v : v; }
+function d_(t) { return t ? Utilities.formatDate(new Date(Number(t)), 'Asia/Jakarta', 'dd/MM/yyyy HH:mm') : ''; }
+function sync_(req) {
+  var since = Number(req.since || 0), kirim = {}, ada = false; (req.entries || []).forEach(function (e) { kirim[e.id] = 1; });
+  ['entries', 'users', 'manual', 'coords'].forEach(function (k) { if (req[k] && req[k].length) ada = true; });
+  var dasar = { ok: true, tim: hadir_(req), dbRev: dbRev_(), db: dbInfo_() };
+  if (!ada && since && rev_() && rev_() < since) return Object.assign(dasar, { rev: rev_(), serverTime: Date.now() - 1, entries: [], users: [], manual: [], coords: [] }); // tidak ada yang berubah
+  upsert_('TIKET', req.entries, function (e) { return e.id; }, function (e) {
+    return [e.noTiket, e.ulp, d_(e.createdAt), e.createdByName || e.createdBy, "'" + e.idpel, "'" + (e.nokwh || ''), e.nama, e.alamat, (e.tarif || '') + '/' + (e.daya || ''), e.hp ? "'" + e.hp : '', e.noGangguan || '', e.statusKunjungan, e.jenis, e.catatan || '', e.lat, e.lon, e.acc,
+      'https://www.google.com/maps/search/?api=1&query=' + e.lat + ',' + e.lon, e.assignedName || '', e.status, d_(e.selesaiAt), e.h_catatan || '', e.deleted ? 'YA' : '', e.sim ? 'YA' : ''];
+  }, gabung_);
+  upsert_('USERS', req.users, function (u) { return u.username; }, function (u) { return [u.username, u.nama, u.role, u.ulp, u.active ? 'YA' : 'TIDAK']; });
+  upsert_('MANUAL', (req.manual || []).map(function (m) { m.updatedAt = m.updatedAt || m.at; return m; }), function (m) { return m.idpel; }, function (m) { return ["'" + m.idpel, "'" + (m.nokwh || ''), m.nama, m.alamat, m.ulp]; });
+  upsert_('KOORDINAT', (req.coords || []).map(function (c) { c.updatedAt = c.updatedAt || c.at; return c; }), function (c) { return c.idpel; }, function (c) { return ["'" + c.idpel, c.lat, c.lon, c.acc, c.by]; });
+  // tiket yang baru dikirim selalu dikembalikan, jadi perangkat memegang hasil gabungan yang sama dengan server
+  return Object.assign(dasar, { rev: rev_(), serverTime: Date.now() - 1, entries: readJson_('TIKET', since, kirim), users: readJson_('USERS'), manual: readJson_('MANUAL', since), coords: readJson_('KOORDINAT', since) });
+}
+function savePhotos_(list) {
+  var sh = sheet_('FOTO'); var have = {}; readRows_('FOTO').forEach(function (r) { have[String(r[0])] = String(r[3]); });
+  var folder = photoFolder_(); var map = {}; var rows = [];
+  list.forEach(function (p) {
+    if (have[p.id]) { map[p.id] = have[p.id]; return; }
+    var b64 = String(p.data).split(',')[1]; var blob = Utilities.newBlob(Utilities.base64Decode(b64), 'image/jpeg', p.kind + '_' + p.entryId + '_' + p.id + '.jpg');
+    var f = folder.createFile(blob); map[p.id] = f.getId();
+    rows.push([p.id, p.entryId, p.kind, f.getId(), f.getUrl(), d_(Date.now())]);
+  });
+  if (rows.length) sh.getRange(sh.getLastRow() + 1, 1, rows.length, rows[0].length).setValues(rows);
+  if (rows.length) naikRev_();
+  return { ok: true, map: map };
+}
+function getPhoto_(id) {
+  var r = readRows_('FOTO').filter(function (x) { return String(x[0]) === String(id); })[0];
+  if (!r) return { ok: true, data: null };
+  var f = DriveApp.getFileById(String(r[3]));
+  return { ok: true, data: 'data:image/jpeg;base64,' + Utilities.base64Encode(f.getBlob().getBytes()), entryId: r[1], kind: r[2], driveId: r[3] };
+}
+/** Jalankan sekali dari editor: membuat Spreadsheet, folder Drive, dan kunci sinkron acak. */
+function setup() {
+  ss_(); photoFolder_(); if (!PropertiesService.getScriptProperties().getProperty('SYNC_KEY')) gantiKunci(); else tulisKode_();
+  Logger.log('Setup selesai. Database dan folder SIGAP-GM siap di Google Drive.');
+}
+function gantiKunci() {
+  PropertiesService.getScriptProperties().setProperty('SYNC_KEY', (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '').slice(0, 40));
+  tulisKode_();
+}
+function tulisKode_() {
+  var p = PropertiesService.getScriptProperties(), url = p.getProperty('URL'); if (!url) return;
+  var kode = 'SIGAP1.' + Utilities.base64EncodeWebSafe(JSON.stringify({ u: url, k: p.getProperty('SYNC_KEY') })).replace(/=+$/, '');
+  var isi = 'KODE SAMBUNGAN SIGAP-GM (RAHASIA)\n\n1. BROWSER HP/LAPTOP: buka tautan ini, server langsung tersambung.\n' + APP_URL + '#sync=' + kode + '\n\n2. APK ANDROID: salin kode ini, tempel di Lainnya > Pengaturan & Sinkron > Kode pengaturan, tekan Terapkan.\n' + kode + '\n\n3. MANUAL (alamat#kunci)\n' + url + '#' + p.getProperty('SYNC_KEY') + '\n\nPemegang kode ini bisa membaca data pelanggan. Berikan hanya kepada petugas.\n';
+  tombol_(APP_URL + '#sync=' + kode);
+  var id = p.getProperty('KODE_ID');
+  if (id) DriveApp.getFileById(id).setContent(isi); else p.setProperty('KODE_ID', folder_('SIGAP-GM').createFile('KODE SAMBUNGAN (RAHASIA).txt', isi, 'text/plain').getId());
+}
+/** Tombol sekali klik di lembar MULAI (spreadsheet ini pribadi milik pemasang). */
+function tombol_(link) {
+  var ss = ss_(), m = ss.getSheetByName('MULAI') || ss.insertSheet('MULAI', 0);
+  m.getRange(1, 1, 3, 1).setValues([['Klik sel kuning di bawah, lalu klik tautan yang muncul.'], [''], ['Rahasia: tautan ini memuat kunci server. Jangan bagikan spreadsheet ini.']]);
+  var t = SpreadsheetApp.newRichTextValue().setText('SAMBUNGKAN SIGAP-GM DI BROWSER INI').setLinkUrl(link).build(); // tanpa rumus: aman di semua bahasa Sheets
+  m.getRange(2, 1).setRichTextValue(t).setFontSize(18).setFontWeight('bold').setBackground('#fff59d');
+  m.setColumnWidth(1, 620); m.setRowHeight(2, 70);
+}
+/** Uji mandiri memakai Sheets & Drive asli. Data uji dihapus lagi. Kunci tidak ditampilkan. */
+function ujiServer() {
+  var key = PropertiesService.getScriptProperties().getProperty('SYNC_KEY'), id = 'uji-' + Date.now(), t = Date.now(), gagal = 0;
+  function kirim(b) { return JSON.parse(doPost({ postData: { contents: JSON.stringify(b) } }).getContent()); }
+  function cek(n, c) { if (!c) gagal++; Logger.log((c ? 'LULUS ' : 'GAGAL ') + n); }
+  try {
+    cek('kunci salah ditolak', !kirim({ action: 'ping', key: 'salah' }).ok);
+    cek('ping', kirim({ action: 'ping', key: key }).ok);
+    var r = kirim({ action: 'sync', key: key, since: t - 1, entries: [{ id: id, noTiket: 'UJI', createdAt: t, updatedAt: t, idpel: '990100000001', nama: '=1+1', status: 'Menunggu Verifikasi', sim: true }] });
+    var e = (r.entries || []).filter(function (x) { return x.id === id; })[0]; cek('tiket tersimpan dan terbaca', e && e.nama === '=1+1');
+    var f = kirim({ action: 'photos', key: key, photos: [{ id: id, entryId: id, kind: 'before', data: 'data:image/jpeg;base64,/9j/2Q==' }] }); cek('foto tersimpan', f.ok && f.map[id]);
+    cek('foto terbaca', String(kirim({ action: 'photo', key: key, id: id }).data).slice(-8) === '/9j/2Q==');
+    kirim({ action: 'sync', key: key, since: t, entries: [{ id: id, updatedAt: t + 5, _t: { h_catatan: t + 5 }, h_catatan: 'harmet', history: [] }] });
+    r = kirim({ action: 'sync', key: key, since: t, entries: [{ id: id, updatedAt: t + 4, _t: { assignedTo: t + 4 }, assignedTo: 'pengawas', history: [] }] });
+    e = r.entries.filter(function (x) { return x.id === id; })[0]; cek('perubahan dua peran tergabung', e && e.h_catatan === 'harmet' && e.assignedTo === 'pengawas' && e.noTiket === 'UJI');
+    cek('pantauan versi', kirim({ action: 'cek', key: key }).rev >= t);
+    kirim({ action: 'dbPut', key: key, slug: 'uji', ver: id, i: 0, data: 'AAEC' }); cek('database terdaftar', kirim({ action: 'dbSet', key: key, slug: 'uji', ver: id, np: 1, n: 1, bytes: 3 }).ok);
+    cek('database terunduh', kirim({ action: 'dbPart', key: key, slug: 'uji', ver: id, i: 0 }).data === 'AAEC');
+  } finally {
+    withLock_(function () { var d = dbBaca_('DB'); if (d.uji) { dbBuang_(d.uji.parts); delete d.uji; dbTulis_('DB', d); } });
+    ['TIKET', 'FOTO'].forEach(function (n) { var rows = readRows_(n); for (var i = rows.length - 1; i >= 0; i--) if (rows[i][0] === id) { if (n === 'FOTO') DriveApp.getFileById(rows[i][3]).setTrashed(true); sheet_(n).deleteRow(i + 2); } });
+  }
+  Logger.log(gagal ? 'HASIL: ADA MASALAH (' + gagal + ')' : 'HASIL: SEMUA LULUS');
 }
