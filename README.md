@@ -1,6 +1,6 @@
 # SIGAP-GM — Sistem Informasi Gangguan & Penanganan Meter
 
-**v2.2.0 · Open source (MIT) · Web + Android · Offline-first · Tanpa akun Google / Gmail**
+**v2.3.0 · Open source (MIT) · Web + Android · Offline-first · Tanpa akun Google / Gmail**
 
 Aplikasi lapangan untuk mencatat gangguan kWh meter, verifikasi Pengawas, penugasan ke Petugas Harmet, dan pemantauan penyelesaian — lengkap dengan GPS, foto ber-cap waktu, peta sebaran, dan ekspor Excel dengan foto di dalam sel.
 
@@ -8,8 +8,8 @@ Aplikasi lapangan untuk mencatat gangguan kWh meter, verifikasi Pengawas, penuga
 |---|---|
 | Aplikasi web | https://reinhadhutabarat27-jpg.github.io/sigap-gm/ |
 | Halaman unduhan | https://reinhadhutabarat27-jpg.github.io/sigap-gm/download/ |
-| APK Android | https://reinhadhutabarat27-jpg.github.io/sigap-gm/download/SIGAP-GM-v2.2.0.apk |
-| Windows (offline) | https://reinhadhutabarat27-jpg.github.io/sigap-gm/download/SIGAP-GM-v2.2.0-Windows.zip — ekstrak, klik dua kali `Jalankan SIGAP-GM.bat` |
+| APK Android | https://reinhadhutabarat27-jpg.github.io/sigap-gm/download/SIGAP-GM-v2.3.0.apk |
+| Windows (offline) | https://reinhadhutabarat27-jpg.github.io/sigap-gm/download/SIGAP-GM-v2.3.0-Windows.zip — ekstrak, klik dua kali `Jalankan SIGAP-GM.bat` |
 | Video database pelanggan | https://reinhadhutabarat27-jpg.github.io/sigap-gm/download/video-database.mp4 |
 | Video panduan | `docs/video/panduan-sigap-gm.mp4` (Full HD 1920×1080, simulasi APK Android + aplikasi web, narasi suara Bahasa Indonesia, ±3,5 menit) |
 
