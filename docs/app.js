@@ -853,7 +853,7 @@ async function renderMap(L) {
     }
     if (!$('#map')) return;
     box.innerHTML = ''; const lf = self.L;
-    const m = lf.map(box, { zoomControl: true, attributionControl: true }).setView(ulpBy(AUTH.me.ulp).c, 12);
+    const m = lf.map(box, { zoomControl: true, attributionControl: true, zoomAnimation: false, fadeAnimation: false, markerZoomAnimation: false, inertia: false }).setView(ulpBy(AUTH.me.ulp).c, 12);
     lf.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' }).addTo(m);
     const pts = [];
     L.filter(e => isFinite(e.lat) && isFinite(e.lon)).forEach(e => {
@@ -865,7 +865,7 @@ async function renderMap(L) {
     if (pts.length > 1) m.fitBounds(pts, { padding: [24, 24], maxZoom: 16 }); else if (pts.length) m.setView(pts[0], 16);
     const lg = lf.control({ position: 'bottomleft' }); lg.onAdd = () => { const d = document.createElement('div'); d.className = 'maplg'; d.innerHTML = Object.entries(ST_COLOR).map(([k, c]) => `<span><i style="background:${c}"></i>${esc(k)}</span>`).join(''); return d; }; lg.addTo(m);
     $('#mapInfo').textContent = `${pts.length} titik gangguan`;
-    UI.charts.push({ destroy: () => m.remove() });
+    UI.charts.push({ destroy: () => { m.stop(); m.remove(); } });
   } catch (e) { box.innerHTML = `<div class="empty" style="border:0">Peta tidak dapat dimuat (${esc(e.message)}). Pastikan perangkat online.</div>`; }
 }
 
