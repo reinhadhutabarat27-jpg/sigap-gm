@@ -23,7 +23,8 @@ UNIT = {'12801': ('MEDAN TIMUR', 'medan-timur'), '12802': ('BELAWAN', 'belawan')
         '12804': ('LABUHAN', 'labuhan'), '12805': ('DENAI', 'denai')}
 ALIAS = {'UNITUP': 'unit', 'ULP': 'ulp', 'IDPEL': 'idpel', 'MEREKKWH': 'merek', 'THTERAKWH': 'tahun', 'NOMORKWH': 'nokwh',
          'NAMA': 'nama', 'ALAMAT': 'alamat', 'KABUPATEN KOTA': 'kab', 'KECAMATAN': 'kec', 'KELURAHAN DESA': 'kel',
-         'TARIF': 'tarif', 'DAYA': 'daya', 'NAMAGARDU': 'gardu', 'JENIS PELANGGAN': 'jenis'}
+         'TARIF': 'tarif', 'DAYA': 'daya', 'NAMAGARDU': 'gardu', 'JENIS PELANGGAN': 'jenis',
+         'KOORDINAT X': 'kx', 'KOORDINAT Y': 'ky', 'TIKOR PELANGGAN': 'tikor', 'TIKOR': 'tikor'}
 DICT_COLS = {'merek': '4', 'tarif': '6', 'kab': '8', 'kec': '9', 'kel': '10', 'gardu': '11', 'jenis': '12'}
 
 
@@ -48,6 +49,18 @@ def alamat(v):
     return re.sub(r'\s+', ' ', s).strip(' /')
 
 
+def koordinat(a, b):
+    """Pasangan KOORDINAT X/Y yang masuk akal untuk wilayah Medan Utara -> 'lat,lon'; selain itu kosong."""
+    try:
+        a, b = float(str(a).replace(',', '.')), float(str(b).replace(',', '.'))
+    except (TypeError, ValueError):
+        return ''
+    if 97 < a < 101 and 0 < b < 5:
+        a, b = b, a
+    return '%.6f,%.6f' % (a, b) if 3.3 < a < 4.1 and 98.3 < b < 99.1 else ''
+
+
+sys.stdout.reconfigure(encoding='utf-8')
 t0 = time.time()
 wb = openpyxl.load_workbook(SRC, read_only=True)
 ws = wb.worksheets[0]
@@ -60,7 +73,7 @@ if miss:
 
 packs = {code: {'lines': [], 'dict': {k: [] for k in DICT_COLS.values()}, 'map': {k: {} for k in DICT_COLS.values()}, 'seen': set()}
          for code in UNIT}
-skip = dup = 0
+skip = dup = nk = 0
 for r in rows:
     g = lambda k: r[col[k]] if k in col and col[k] < len(r) else None
     code = digits(g('unit'))[:5]
@@ -83,17 +96,18 @@ for r in rows:
             m[v] = len(P['dict'][d]); P['dict'][d].append(v)
         return str(m[v])
     jenis = txt(g('jenis')) or 'PRABAYAR'
+    tk = re.split(r'\s*[,;]\s*', str(g('tikor') or '').strip()); ko = koordinat(*tk) if len(tk) == 2 else koordinat(g('kx'), g('ky')); nk += bool(ko)
     P['lines'].append('\t'.join([idpel, digits(g('nokwh')).lstrip('0') or '', txt(g('nama')), alamat(g('alamat')),
                                  di('merek', g('merek')), digits(g('tahun')), di('tarif', g('tarif')), digits(g('daya')),
                                  di('kab', g('kab')), di('kec', g('kec')), di('kel', g('kel')), di('gardu', g('gardu')),
-                                 di('jenis', jenis)]))
+                                 di('jenis', jenis), ko]))
 
 os.makedirs(os.path.join(OUT, 'data'), exist_ok=True)
 idx, combined = [], []
 for code, (ulp, slug) in UNIT.items():
     P = packs[code]
     head = {'ulp': ulp, 'unit': code, 'n': len(P['lines']), 'tanggal': TANGGAL,
-            'cols': ['idpel', 'nokwh', 'nama', 'alamat', 'merek', 'tahun', 'tarif', 'daya', 'kab', 'kec', 'kel', 'gardu', 'jenis'],
+            'cols': ['idpel', 'nokwh', 'nama', 'alamat', 'merek', 'tahun', 'tarif', 'daya', 'kab', 'kec', 'kel', 'gardu', 'jenis', 'koordinat'],
             'dict': P['dict']}
     body = json.dumps(head, ensure_ascii=False, separators=(',', ':')) + '\n' + '\n'.join(P['lines'])
     b64 = base64.b64encode(gzip.compress(body.encode(), 9, mtime=0)).decode()
@@ -106,4 +120,5 @@ for code, (ulp, slug) in UNIT.items():
 index = {'source': os.path.basename(SRC), 'tanggal': TANGGAL, 'total': sum(u['n'] for u in idx), 'ulp': idx}
 open(os.path.join(OUT, 'data', 'index.js'), 'w').write('self.SIGAP_INDEX=' + json.dumps(index, ensure_ascii=False) + ';')
 open(os.path.join(OUT, 'SIGAP-GM-DIL-%s.sigap.js' % TANGGAL), 'w').write('\n'.join(combined))
+print('Pelanggan berkoordinat: %d' % nk)
 print('OK %d pelanggan (dilewati %d, duplikat %d) dalam %.0f dtk → %s' % (index['total'], skip, dup, time.time() - t0, OUT))
