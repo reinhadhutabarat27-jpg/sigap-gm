@@ -427,7 +427,7 @@ const AUTH = {
     let un = String(u || '').trim().toLowerCase(); const pw = String(p || '');
     let user = await IDB.get('users', un);
     if (!user && /@\d+$/.test(un)) { un = un.replace(/@\d+$/, ''); user = await IDB.get('users', un); }
-    if (!user) throw new Error('Nama pengguna tidak terdaftar.');
+    if (!user) throw new Error(SYNC.url() ? 'Nama pengguna ini tidak terdaftar di server.' : 'Nama pengguna tidak terdaftar.');
     if (!user.active) throw new Error('Akun dinonaktifkan. Hubungi Pengawas.');
     if (user.guest) throw new Error('Gunakan tombol "Masuk sebagai Tamu".');
     if (user.hash !== await passHash(un, pw)) throw new Error('Kata sandi salah.');

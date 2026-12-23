@@ -1,5 +1,5 @@
-/* SIGAP-GM service worker — offline-first (v2.5.1) */
-const V = 'sigap-gm-v2.5.1';
+/* SIGAP-GM service worker — offline-first (v2.5.2) */
+const V = 'sigap-gm-v2.5.2';
 const CORE = ['./', './index.html', './core.js', './scan.js', './lib/zxing.min.js', './analytics.js', './app.js', './config.js', './manifest.webmanifest', './lib/fflate.min.js', './lib/chart.min.js', './lib/exceljs.min.js', './lib/leaflet.js', './lib/leaflet.css', './data/index.js', './icons/icon-192.png', './icons/icon-512.png', './icons/favicon-64.png', './icons/apple-180.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(CORE.map(x => new Request(x, { cache: 'reload' })))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V && k.startsWith('sigap-gm')).map(k => caches.delete(k)))).then(() => self.clients.claim())); });

@@ -1,6 +1,6 @@
 # SIGAP-GM — Sistem Informasi Gangguan & Penanganan Meter
 
-**v2.5.1 · Open source (MIT) · Web + Android · Offline-first · Tanpa akun Google / Gmail**
+**v2.5.2 · Open source (MIT) · Web + Android · Offline-first · Tanpa akun Google / Gmail**
 
 Aplikasi lapangan untuk mencatat gangguan kWh meter, verifikasi Pengawas, penugasan ke Petugas Harmet, dan pemantauan penyelesaian — lengkap dengan GPS, foto ber-cap waktu, peta sebaran, dan ekspor Excel dengan foto di dalam sel.
 
@@ -8,8 +8,8 @@ Aplikasi lapangan untuk mencatat gangguan kWh meter, verifikasi Pengawas, penuga
 |---|---|
 | Aplikasi web | https://reinhadhutabarat27-jpg.github.io/sigap-gm/ |
 | Halaman unduhan | https://reinhadhutabarat27-jpg.github.io/sigap-gm/download/ |
-| APK Android | https://reinhadhutabarat27-jpg.github.io/sigap-gm/download/SIGAP-GM-v2.5.1.apk |
-| Windows (offline) | https://reinhadhutabarat27-jpg.github.io/sigap-gm/download/SIGAP-GM-v2.5.1-Windows.zip — ekstrak, klik dua kali `Jalankan SIGAP-GM.bat` |
+| APK Android | https://reinhadhutabarat27-jpg.github.io/sigap-gm/download/SIGAP-GM-v2.5.2.apk |
+| Windows (offline) | https://reinhadhutabarat27-jpg.github.io/sigap-gm/download/SIGAP-GM-v2.5.2-Windows.zip — ekstrak, klik dua kali `Jalankan SIGAP-GM.bat` |
 | Video database pelanggan | https://reinhadhutabarat27-jpg.github.io/sigap-gm/download/video-database.mp4 |
 | Video panduan | `docs/video/panduan-sigap-gm.mp4` (Full HD 1920×1080, peragaan APK Android + aplikasi web, narasi suara Bahasa Indonesia, ±3,5 menit) |
 
@@ -33,7 +33,8 @@ Akun petugas bawaan (segera ganti kata sandi lewat **Akun → Ganti Kata Sandi**
 2. **Pengawas** — verifikasi → tugaskan ke Harmet (atau tutup bila normal) → dasbor, peta, Excel.
 3. **Harmet** — tiket → navigasi Maps → GPS verifikasi → status & tindakan → foto after & BA → simpan.
 
-## Yang baru di v2.5.1
+## Yang baru di v2.5.2
+- **v2.5.2**: tombol sambungkan ke server di halaman masuk.
 - **v2.5.1**: data pelanggan tiruan dihapus, database asli diunduh dari server; pembuat data, GPS, dan foto tiruan dihapus dari aplikasi; alat uji pengembang ada di `tests/alat_uji.js`.
 - **Peran Owner dan Admin UP3**: Owner mengelola seluruh akun; Admin mengelola Yantek, Harmet, dan Pengawas; keduanya memantau semua ULP (kartu *Pantauan Semua Unit*).
 - Akun Owner/Admin **tidak ada di kode publik**. Tambahkan di build internal pada `data/index.js`: `self.SIGAP_AKUN=[{username,nama,role:'owner',ulp:'MEDAN TIMUR',hash}]` dengan `hash = sha256('sigapgm:' + username + ':' + kata_sandi)`. Setelah perangkat itu tersambung, akun tersebar lewat server pribadi.
