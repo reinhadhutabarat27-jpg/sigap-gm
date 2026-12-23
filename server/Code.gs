@@ -46,7 +46,7 @@ function doPost(e) {
 
 /* ---------- penyimpanan ---------- */
 var HEAD = {
-  TIKET: ['id', '_srv', 'updatedAt', 'noTiket', 'ulp', 'waktuEntri', 'petugasYantek', 'idpel', 'nokwh', 'nama', 'alamat', 'tarifDaya', 'hp', 'noGangguan', 'statusKunjungan', 'jenis', 'catatanYantek', 'lat', 'lon', 'akurasi', 'linkMaps', 'petugasHarmet', 'status', 'waktuSelesai', 'catatanHarmet', 'hapus', 'simulasi', 'json'],
+  TIKET: ['id', '_srv', 'updatedAt', 'noTiket', 'ulp', 'waktuEntri', 'petugasYantek', 'idpel', 'nokwh', 'nama', 'alamat', 'tarifDaya', 'hp', 'noGangguan', 'statusKunjungan', 'jenis', 'catatanYantek', 'lat', 'lon', 'akurasi', 'linkMaps', 'petugasHarmet', 'status', 'waktuSelesai', 'catatanHarmet', 'hapus', 'contoh', 'json'],
   USERS: ['id', '_srv', 'updatedAt', 'username', 'nama', 'role', 'ulp', 'aktif', 'json'],
   MANUAL: ['id', '_srv', 'updatedAt', 'idpel', 'nokwh', 'nama', 'alamat', 'ulp', 'json'],
   KOORDINAT: ['id', '_srv', 'updatedAt', 'idpel', 'lat', 'lon', 'akurasi', 'oleh', 'json'],
@@ -150,7 +150,7 @@ function sync_(req) {
   var dasar = { ok: true, tim: hadir_(req), dbRev: dbRev_(), db: dbInfo_() };
   if (!ada && since && rev_() && rev_() < since) return Object.assign(dasar, { rev: rev_(), serverTime: Date.now() - 1, entries: [], users: [], manual: [], coords: [] }); // tidak ada yang berubah
   upsert_('TIKET', req.entries, function (e) { return e.id; }, function (e) {
-    return [e.noTiket, e.ulp, d_(e.createdAt), e.createdByName || e.createdBy, "'" + e.idpel, "'" + (e.nokwh || ''), e.nama, e.alamat, (e.tarif || '') + '/' + (e.daya || ''), e.hp ? "'" + e.hp : '', e.noGangguan || '', e.statusKunjungan, e.jenis, e.catatan || '', e.lat, e.lon, e.acc,
+    return [e.noTiket, e.ulp, d_(e.createdAt), e.createdByName || e.createdBy, "'" + e.idpel, "'" + (e.nokwh || ''), e.nama, [e.alamat, e.kel && 'KEL. ' + e.kel, e.kec && 'KEC. ' + e.kec, e.kab].filter(Boolean).join(', '), (e.tarif || '') + '/' + (e.daya || '') + (e.layanan ? ' ' + e.layanan : ''), e.hp ? "'" + e.hp : '', e.noGangguan || '', e.statusKunjungan, e.jenis, e.catatan || '', e.lat, e.lon, e.acc,
       'https://www.google.com/maps/search/?api=1&query=' + e.lat + ',' + e.lon, e.assignedName || '', e.status, d_(e.selesaiAt), e.h_catatan || '', e.deleted ? 'YA' : '', e.sim ? 'YA' : ''];
   }, gabung_);
   upsert_('USERS', req.users, function (u) { return u.username; }, function (u) { return [u.username, u.nama, u.role, u.ulp, u.active ? 'YA' : 'TIDAK']; });

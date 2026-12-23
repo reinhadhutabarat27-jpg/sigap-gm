@@ -1,6 +1,6 @@
 # SIGAP-GM — Sistem Informasi Gangguan & Penanganan Meter
 
-**v2.4.0 · Open source (MIT) · Web + Android · Offline-first · Tanpa akun Google / Gmail**
+**v2.5.0 · Open source (MIT) · Web + Android · Offline-first · Tanpa akun Google / Gmail**
 
 Aplikasi lapangan untuk mencatat gangguan kWh meter, verifikasi Pengawas, penugasan ke Petugas Harmet, dan pemantauan penyelesaian — lengkap dengan GPS, foto ber-cap waktu, peta sebaran, dan ekspor Excel dengan foto di dalam sel.
 
@@ -8,10 +8,10 @@ Aplikasi lapangan untuk mencatat gangguan kWh meter, verifikasi Pengawas, penuga
 |---|---|
 | Aplikasi web | https://reinhadhutabarat27-jpg.github.io/sigap-gm/ |
 | Halaman unduhan | https://reinhadhutabarat27-jpg.github.io/sigap-gm/download/ |
-| APK Android | https://reinhadhutabarat27-jpg.github.io/sigap-gm/download/SIGAP-GM-v2.4.0.apk |
-| Windows (offline) | https://reinhadhutabarat27-jpg.github.io/sigap-gm/download/SIGAP-GM-v2.4.0-Windows.zip — ekstrak, klik dua kali `Jalankan SIGAP-GM.bat` |
+| APK Android | https://reinhadhutabarat27-jpg.github.io/sigap-gm/download/SIGAP-GM-v2.5.0.apk |
+| Windows (offline) | https://reinhadhutabarat27-jpg.github.io/sigap-gm/download/SIGAP-GM-v2.5.0-Windows.zip — ekstrak, klik dua kali `Jalankan SIGAP-GM.bat` |
 | Video database pelanggan | https://reinhadhutabarat27-jpg.github.io/sigap-gm/download/video-database.mp4 |
-| Video panduan | `docs/video/panduan-sigap-gm.mp4` (Full HD 1920×1080, simulasi APK Android + aplikasi web, narasi suara Bahasa Indonesia, ±3,5 menit) |
+| Video panduan | `docs/video/panduan-sigap-gm.mp4` (Full HD 1920×1080, peragaan APK Android + aplikasi web, narasi suara Bahasa Indonesia, ±3,5 menit) |
 
 ## Masuk tanpa akun
 Tekan **Masuk sebagai Tamu — tanpa akun**. Semua fitur bisa dicoba; data tersimpan di perangkat itu saja.
@@ -32,6 +32,13 @@ Akun petugas bawaan (segera ganti kata sandi lewat **Akun → Ganti Kata Sandi**
 1. **Yantek** — pelanggan → GPS → jenis gangguan/kunjungan/catatan (saran AI otomatis) → foto before & BA → simpan.
 2. **Pengawas** — verifikasi → tugaskan ke Harmet (atau tutup bila normal) → dasbor, peta, Excel.
 3. **Harmet** — tiket → navigasi Maps → GPS verifikasi → status & tindakan → foto after & BA → simpan.
+
+## Yang baru di v2.5.0
+- **Peran Owner dan Admin UP3**: Owner mengelola seluruh akun; Admin mengelola Yantek, Harmet, dan Pengawas; keduanya memantau semua ULP (kartu *Pantauan Semua Unit*).
+- Akun Owner/Admin **tidak ada di kode publik**. Tambahkan di build internal pada `data/index.js`: `self.SIGAP_AKUN=[{username,nama,role:'owner',ulp:'MEDAN TIMUR',hash}]` dengan `hash = sha256('sigapgm:' + username + ':' + kata_sandi)`. Setelah perangkat itu tersambung, akun tersebar lewat server pribadi.
+- **Data pelanggan lengkap di form Entri** (tarif, daya, layanan, nama, alamat, desa/kelurahan, kecamatan, kabupaten/kota, merek, tahun, gardu): otomatis dari database, manual bila di luar database.
+- **41 jenis kerusakan kWh meter** untuk prabayar, pascabayar, dan keduanya.
+- Tautan penyambung server bekerja saat aplikasi sudah terbuka.
 
 ## Yang baru di v2.4.0
 - **Satu sinkron untuk Yantek, Harmet, dan Pengawas**: perubahan digabung per kolom (terbaru menang), riwayat disatukan. Tidak ada perubahan yang hilang walau jam HP salah, dua peran mengubah tiket yang sama, atau perangkat sempat offline. Perubahan peran lain masuk ±20 detik, dengan kabar laporan/tugas baru; gagal sinkron dicoba lagi otomatis.

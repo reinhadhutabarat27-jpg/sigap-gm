@@ -93,11 +93,22 @@ const ULPS = [
   { key: 'denai', name: 'DENAI', slug: 'denai', code: 'DNI', c: [3.5600, 98.7150] }
 ];
 const ulpBy = n => ULPS.find(u => u.name === n || u.key === n || u.slug === n) || ULPS[0];
-const JENIS = ['Tombol rusak', 'Terminal terbakar', 'Relai lemah/rusak', 'Display blank', 'Display error', 'Display minus', 'Piringan tidak berputar', 'MCB rusak', 'Kabel/Jaringan putus', 'Gangguan sinyal/koneksi (AMR)', 'Akses lokasi terkendala', 'Tidak ada gangguan/Normal', 'Lainnya'];
+/* jenis kerusakan kWh meter per layanan; nama lama dipertahankan supaya riwayat & statistik tetap cocok */
+const JENIS_GRUP = [
+  ['PRABAYAR', 'Meter prabayar (token)', ['Tombol rusak', 'Display blank', 'Display error', 'Display minus', 'Relai lemah/rusak', 'Token ditolak/gagal masuk', 'Token masuk, kredit tidak bertambah', 'Kredit tidak berkurang', 'Kredit cepat habis', 'Listrik padam, kredit masih ada', 'Kode PERIKSA/tamper', 'Perlu pembaruan KRN (token lama)', 'Alarm berbunyi terus', 'Lampu indikator mati']],
+  ['PASCABAYAR', 'Meter pascabayar', ['Piringan tidak berputar', 'Piringan berputar mundur', 'Piringan tersendat', 'Angka stand macet', 'Angka stand buram/tidak terbaca', 'Display meter elektronik mati', 'Pemakaian tidak wajar/meter boros', 'Jam atau tarif WBP/LWBP tidak sesuai', 'CT/PT rusak', 'Gangguan sinyal/koneksi (AMR)']],
+  ['UMUM', 'Prabayar & pascabayar', ['Terminal terbakar', 'Terminal longgar/kendor', 'kWh meter terbakar', 'kWh meter mati total', 'Kaca/tutup meter pecah', 'Kemasukan air/serangga', 'Segel rusak/putus', 'kWh meter hilang', 'kWh meter tua/lewat masa tera', 'Salah pengawatan', 'MCB rusak', 'MCB sering trip', 'Kotak APP rusak', 'Kabel/Jaringan putus', 'Akses lokasi terkendala', 'Tidak ada gangguan/Normal', 'Lainnya']]
+];
+const JENIS = JENIS_GRUP.flatMap(g => g[2]);
+const layananDari = t => /^PRA/i.test(t || '') ? 'PRABAYAR' : /^PAS[CK]A/i.test(t || '') ? 'PASCABAYAR' : '';
+const wilayah = e => [e.kel && 'Kel. ' + e.kel, e.kec && 'Kec. ' + e.kec, e.kab].filter(Boolean).join(', ') || '-';
 const KUNJ = ['Bertemu pelanggan', 'Rumah kosong / tidak ada orang', 'Ditolak pelanggan', 'Alamat tidak ditemukan', 'Meter di luar jangkauan'];
 const ST = { BARU: 'Menunggu Verifikasi', TUGAS: 'Ditugaskan', PROSES: 'Dalam Pengerjaan', SELESAI: 'Selesai Diperbaiki', TUTUP: 'Ditutup (Normal)' };
 const ST_CLS = { [ST.BARU]: 'b-baru', [ST.TUGAS]: 'b-tugas', [ST.PROSES]: 'b-proses', [ST.SELESAI]: 'b-selesai', [ST.TUTUP]: 'b-tutup' };
-const ROLE_NAME = { yantek: 'Petugas Yantek', harmet: 'Petugas Harmet', pengawas: 'Pengawas' };
+const ROLE_NAME = { yantek: 'Petugas Yantek', harmet: 'Petugas Harmet', pengawas: 'Pengawas', admin: 'Admin UP3', owner: 'Owner Aplikasi' };
+/* tiket lama masih menyimpan istilah lama pada catatannya; samakan saat ditampilkan */
+const rapi = t => String(t || '').replace(/^SIM\//, 'CTH/').replace(/simulasi/gi, m => m === 'SIMULASI' ? 'CONTOH' : m[0] === 'S' ? 'Contoh' : 'contoh');
+const LEVEL = { yantek: 1, harmet: 1, pengawas: 2, admin: 3, owner: 4 };
 
 /* NLP: klasifikasi jenis gangguan dari catatan (kata kunci berbobot + softmax) */
 const NLP_RULES = [
@@ -399,6 +410,8 @@ const AUTH = {
     const have = await IDB.all('users'); const names = new Set(have.map(u => u.username));
     const add = [];
     for (const [username, pw, role, ulp, nama] of SEED) if (!names.has(username)) add.push({ username, nama, role, ulp, active: true, hash: await passHash(username, pw), createdAt: 0, updatedAt: 0, by: 'system' });
+    /* akun utama (Owner/Admin) hanya ada di paket internal: self.SIGAP_AKUN = [{username,nama,role,ulp,hash}]. updatedAt 1 = kalah dari perubahan apa pun di server */
+    for (const a of self.SIGAP_AKUN || []) if (!names.has(a.username) && LEVEL[a.role]) add.push({ ...a, active: true, createdAt: 0, updatedAt: 1, by: 'system', dirty: true });
     await IDB.putMany('users', add);
   },
   async login(u, p) {
@@ -409,7 +422,7 @@ const AUTH = {
     if (!user.active) throw new Error('Akun dinonaktifkan. Hubungi Pengawas.');
     if (user.guest) throw new Error('Gunakan tombol "Masuk sebagai Tamu".');
     if (user.hash !== await passHash(un, pw)) throw new Error('Kata sandi salah.');
-    this.me = user; LS.set('session', { u: un, at: Date.now(), viewAs: null });
+    this.me = user; LS.set('session', { u: un, at: Date.now(), viewAs: null }); LS.set('ulpSel', this.isAdmin() ? 'SEMUA' : user.ulp);
     return user;
   },
   async guest() {
@@ -420,9 +433,16 @@ const AUTH = {
   isGuest() { return !!(this.me && this.me.guest); },
   async restore() { const s = LS.get('session', null); if (!s) return null; const u = await IDB.get('users', s.u); if (!u || !u.active) return null; this.me = u; return u; },
   logout() { this.me = null; LS.set('session', null); },
-  role() { const s = LS.get('session', {}) || {}; return (this.me && this.me.role === 'pengawas' && s.viewAs) ? s.viewAs : (this.me ? this.me.role : null); },
+  /* peran tampilan: Owner & Admin memakai layar Pengawas */
+  role() { const s = LS.get('session', {}) || {}; return this.isSup() ? s.viewAs || 'pengawas' : (this.me ? this.me.role : null); },
   setView(r) { const s = LS.get('session', {}) || {}; s.viewAs = r === 'pengawas' ? null : r; LS.set('session', s); },
-  isSup() { return this.me && this.me.role === 'pengawas'; }
+  level() { return this.me ? LEVEL[this.me.role] || 0 : 0; },
+  isSup() { return this.level() >= 2; },
+  isAdmin() { return this.level() >= 3; },
+  /* Owner mengelola semua akun; Admin & Pengawas mengelola Yantek, Harmet, dan Pengawas */
+  kelola(role) { return !this.isGuest() && this.isSup() && (this.me.role === 'owner' || (LEVEL[role] || 9) <= 2); },
+  peran() { const r = this.role(); return ROLE_NAME[this.isSup() && r === 'pengawas' ? this.me.role : r]; },
+  unit() { return this.isAdmin() ? 'Semua ULP' : 'ULP ' + titleCase(this.me.ulp); }
 };
 
 /* ---------- GPS ---------- */
@@ -430,7 +450,7 @@ const GPS = {
   last: LS.get('lastFix', null),
   get(onp, maxMs = 15000) {
     return new Promise((res, rej) => {
-      if (!navigator.geolocation) return rej(new Error('GPS tidak tersedia di perangkat/browser ini. Gunakan Simulasi GPS.'));
+      if (!navigator.geolocation) return rej(new Error('GPS tidak tersedia di perangkat/browser ini. Aktifkan Lokasi atau pakai perangkat lain.'));
       let best = null, wid = null; const t0 = Date.now();
       const done = () => { if (wid != null) navigator.geolocation.clearWatch(wid); clearTimeout(to); if (best) { this.last = best; LS.set('lastFix', best); res(best); } else rej(new Error('Sinyal GPS belum didapat. Pastikan Lokasi/GPS aktif & izin diberikan, lalu coba di area terbuka.')); };
       const to = setTimeout(done, maxMs);
@@ -488,18 +508,36 @@ const PHOTO = {
       x.fillText(kind === 'ba' ? 'BERITA ACARA GANGGUAN METER' : 'BERITA ACARA PEMELIHARAAN', 120, 130);
       x.font = '24px Arial'; ['Nomor : ............', 'IDPEL : ............', 'Nama  : ............', 'Temuan / Tindakan : ............', '', 'Petugas                    Pelanggan', '', '(............)            (............)'].forEach((t, i) => x.fillText(t, 120, 200 + i * 52));
     }
-    x.textAlign = 'center'; x.fillStyle = 'rgba(124,58,237,.85)'; x.fillRect(0, 0, 960, 54); x.fillStyle = '#fff'; x.font = 'bold 28px Arial'; x.fillText('FOTO CONTOH — SIMULASI', 480, 37);
+    x.textAlign = 'center'; x.fillStyle = 'rgba(124,58,237,.85)'; x.fillRect(0, 0, 960, 54); x.fillStyle = '#fff'; x.font = 'bold 28px Arial'; x.fillText('FOTO CONTOH', 480, 37);
     return c;
     function rr(x, a, b, w, h, r) { x.beginPath(); x.moveTo(a + r, b); x.arcTo(a + w, b, a + w, b + h, r); x.arcTo(a + w, b + h, a, b + h, r); x.arcTo(a, b + h, a, b, r); x.arcTo(a, b, a + w, b, r); x.closePath(); }
   },
   async save(entryId, kind, data) { const p = { id: uid(), entryId, kind, data, size: Math.round(data.length * .75), driveId: null, uploaded: false, at: Date.now() }; await IDB.put('photos', p); if (LS.get('fotoQ', null)) LS.set('fotoQ', [...LS.get('fotoQ', []), p.id]); return p.id; },
   async antre() { let q = LS.get('fotoQ', null); if (!q) { q = (await IDB.all('photos')).filter(p => !p.uploaded && p.data).map(p => p.id); LS.set('fotoQ', q); } return q; },
+  /* foto lama memuat cap "SIMULASI" di gambarnya: diganti saat ditampilkan/diekspor, file asli tidak diubah */
+  async bersih(d, p) {
+    try {
+      const e = p.entryId ? await IDB.get('entries', p.entryId) : null, h = /^(after|bah)$/.test(p.kind || ''); if (!e || (h ? e.h_cap : e.cap)) return d;
+      const im = await this.img(d), w = im.naturalWidth, t = im.naturalHeight, c = document.createElement('canvas'); c.width = w; c.height = t;
+      const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0); const px = (a, b, k = 1, l = 1) => x.getImageData(a, b, k, l).data; let ubah = false;
+      const u = px(12, 12); if (w === 960 && t === 720 && Math.abs(u[0] - 136) < 25 && Math.abs(u[1] - 81) < 25 && u[2] > 205) { x.fillStyle = 'rgb(136,81,232)'; x.fillRect(0, 0, 960, 54); x.fillStyle = '#fff'; x.textAlign = 'center'; x.font = 'bold 28px Arial'; x.fillText('FOTO CONTOH', 480, 37); x.textAlign = 'left'; ubah = true; }
+      if (h ? e.h_gpsSim : e.gpsSim) {
+        const fs = Math.max(13, Math.round(w / 48)), lh = fs * 1.35, kol = px(1, 0, 1, t); let y = t - 1; while (y > 0 && kol[y * 4] > 180 && kol[y * 4 + 1] > 140 && kol[y * 4 + 2] < 120) y--;
+        const bh = t - 1 - y; if (bh > lh * 2) {
+          const dasar = Math.round(t - bh + fs * .4 + lh * 1.8), y0 = Math.round(dasar - fs * .72), th = Math.round(fs * .7), D = px(0, y0, w, th), ada = q => { for (let r = 0; r < th; r++) { const o = (r * w + q) * 4; if (D[o] > 165 && D[o + 1] > 165 && D[o + 2] > 165) return true; } return false; };
+          let a = w - 1; while (a > 0 && !ada(a)) a--; let b = a, k = 0; while (b > 0 && k < Math.round(fs * .25)) { b--; k = ada(b) ? 0 : k + 1; }
+          if (a - b > fs * 4 && a - b < fs * 8) { const g = px(Math.min(w - 1, a + Math.round(fs * .8)), dasar - Math.round(fs * .3)); x.fillStyle = `rgb(${g[0]},${g[1]},${g[2]})`; x.fillRect(b + 1, Math.round(dasar - fs), a - b + 3, Math.round(fs * 1.3)); x.fillStyle = '#fff'; x.font = `600 ${fs}px "Segoe UI",Roboto,Arial,sans-serif`; x.fillText('(CONTOH)', b + k, dasar); ubah = true; }
+        }
+      }
+      return ubah ? c.toDataURL('image/jpeg', .8) : d;
+    } catch (x) { return d; }
+  },
   cache: new Map(),
   async get(id) {
     if (!id) return null; if (this.cache.has(id)) return this.cache.get(id);
     const p = await IDB.get('photos', id);
-    if (p && p.data) { this.cache.set(id, p.data); return p.data; }
-    if (NET.online() && SYNC.url()) { try { const r = await SYNC.call({ action: 'photo', id }); if (r && r.data) { await IDB.put('photos', { id, entryId: r.entryId || '', kind: r.kind || '', data: r.data, driveId: r.driveId || null, uploaded: true, at: Date.now() }); this.cache.set(id, r.data); return r.data; } } catch (e) { } }
+    if (p && p.data) { const d = await this.bersih(p.data, p); this.cache.set(id, d); return d; }
+    if (NET.online() && SYNC.url()) { try { const r = await SYNC.call({ action: 'photo', id }); if (r && r.data) { await IDB.put('photos', { id, entryId: r.entryId || '', kind: r.kind || '', data: r.data, driveId: r.driveId || null, uploaded: true, at: Date.now() }); const d = await this.bersih(r.data, r); this.cache.set(id, d); return d; } } catch (e) { } }
     return null;
   }
 };
@@ -526,7 +564,7 @@ const ENT = {
   scope(list) {
     const me = AUTH.me, role = AUTH.role(); if (!me) return [];
     const ulpSel = LS.get('ulpSel', me.ulp);
-    if (me.role === 'pengawas') return list.filter(e => ulpSel === 'SEMUA' || e.ulp === ulpSel);
+    if (AUTH.isSup()) return list.filter(e => ulpSel === 'SEMUA' || e.ulp === ulpSel);
     if (role === 'yantek') return list.filter(e => e.createdBy === me.username);
     if (role === 'harmet') return list.filter(e => e.assignedTo === me.username);
     return [];
@@ -554,7 +592,7 @@ const SYNC = {
     const u = this.url(); if (!u) throw new Error('URL server sinkron belum diatur (Pengaturan).');
     const ctl = self.AbortController ? new AbortController() : null; const to = setTimeout(() => ctl && ctl.abort(), ms);
     try {
-      const r = await fetch(u, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ ...body, key: this.key(), device: this.device(), user: AUTH.me ? AUTH.me.username : '', role: AUTH.me ? AUTH.me.role : '', ulp: AUTH.me ? AUTH.me.ulp : '', v: CFG.APP_VERSION }), signal: ctl ? ctl.signal : undefined, redirect: 'follow' });
+      const r = await fetch(u, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ ...body, key: this.key(), device: this.device(), user: AUTH.me ? AUTH.me.username : '', role: !AUTH.me ? '' : AUTH.isSup() && /^db/.test(body.action) ? 'pengawas' : AUTH.me.role, ulp: !AUTH.me ? '' : AUTH.isAdmin() ? 'SEMUA ULP' : AUTH.me.ulp, v: CFG.APP_VERSION }), signal: ctl ? ctl.signal : undefined, redirect: 'follow' });
       const j = await r.json(); if (!j.ok) throw new Error(j.error || 'Server menolak'); return j;
     } finally { clearTimeout(to); }
   },
