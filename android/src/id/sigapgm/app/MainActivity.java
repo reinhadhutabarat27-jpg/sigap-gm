@@ -43,7 +43,7 @@ public class MainActivity extends Activity {
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
         s.setSupportZoom(false);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
-        s.setUserAgentString(s.getUserAgentString() + " SIGAPGM-Android/2.5");
+        s.setUserAgentString(s.getUserAgentString() + " SIGAPGM-Android/2.6");
         web.addJavascriptInterface(new Bridge(), "SigapAndroid");
         web.setWebViewClient(new WebViewClient() {
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
@@ -178,7 +178,7 @@ public class MainActivity extends Activity {
                 }
             } catch (Exception e) { toast("Gagal menyimpan: " + e.getMessage()); return ""; }
         }
-        @JavascriptInterface public String version() { return "2.5.2"; }
+        @JavascriptInterface public String version() { return "2.6.0"; }
     }
     void openFile(Uri u, String mime) {
         try { Intent i = new Intent(Intent.ACTION_VIEW); i.setDataAndType(u, mime); i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION); startActivity(Intent.createChooser(i, "Buka file")); } catch (Exception e) { }

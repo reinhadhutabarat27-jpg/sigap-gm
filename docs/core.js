@@ -96,8 +96,8 @@ const ulpBy = n => ULPS.find(u => u.name === n || u.key === n || u.slug === n) |
 /* jenis kerusakan kWh meter per layanan; nama lama dipertahankan supaya riwayat & statistik tetap cocok */
 const JENIS_GRUP = [
   ['PRABAYAR', 'Meter prabayar (token)', ['Tombol rusak', 'Display blank', 'Display error', 'Display minus', 'Relai lemah/rusak', 'Token ditolak/gagal masuk', 'Token masuk, kredit tidak bertambah', 'Kredit tidak berkurang', 'Kredit cepat habis', 'Listrik padam, kredit masih ada', 'Kode PERIKSA/tamper', 'Perlu pembaruan KRN (token lama)', 'Alarm berbunyi terus', 'Lampu indikator mati']],
-  ['PASCABAYAR', 'Meter pascabayar', ['Piringan tidak berputar', 'Piringan berputar mundur', 'Piringan tersendat', 'Angka stand macet', 'Angka stand buram/tidak terbaca', 'Display meter elektronik mati', 'Pemakaian tidak wajar/meter boros', 'Jam atau tarif WBP/LWBP tidak sesuai', 'CT/PT rusak', 'Gangguan sinyal/koneksi (AMR)']],
-  ['UMUM', 'Prabayar & pascabayar', ['Terminal terbakar', 'Terminal longgar/kendor', 'kWh meter terbakar', 'kWh meter mati total', 'Kaca/tutup meter pecah', 'Kemasukan air/serangga', 'Segel rusak/putus', 'kWh meter hilang', 'kWh meter tua/lewat masa tera', 'Salah pengawatan', 'MCB rusak', 'MCB sering trip', 'Kotak APP rusak', 'Kabel/Jaringan putus', 'Akses lokasi terkendala', 'Tidak ada gangguan/Normal', 'Lainnya']]
+  ['PASCABAYAR', 'Meter pascabayar', ['Piringan tidak berputar', 'Piringan berputar mundur', 'Piringan tersendat', 'Angka stand macet', 'Angka stand buram/tidak terbaca', 'Display meter elektronik mati', 'Pemakaian tidak wajar/meter boros', 'Jam atau tarif WBP/LWBP tidak sesuai', 'CT/PT rusak']],
+  ['UMUM', 'Prabayar & pascabayar', ['Gangguan sinyal/koneksi (AMR)', 'Terminal terbakar', 'Terminal longgar/kendor', 'kWh meter terbakar', 'kWh meter mati total', 'Kaca/tutup meter pecah', 'Kemasukan air/serangga', 'Segel rusak/putus', 'kWh meter hilang', 'kWh meter tua/lewat masa tera', 'Salah pengawatan', 'MCB rusak', 'MCB sering trip', 'Kotak APP rusak', 'Kabel/Jaringan putus', 'Akses lokasi terkendala', 'Tidak ada gangguan/Normal', 'Lainnya']]
 ];
 const JENIS = JENIS_GRUP.flatMap(g => g[2]);
 const layananDari = t => /^PRA/i.test(t || '') ? 'PRABAYAR' : /^PAS[CK]A/i.test(t || '') ? 'PASCABAYAR' : '';
@@ -457,7 +457,7 @@ const AUTH = {
 /* ---------- GPS ---------- */
 const GPS = {
   last: (g => g && g.sim ? null : g)(LS.get('lastFix', null)),
-  get(onp, maxMs = 15000) {
+  get(onp, maxMs = 15000, target = 8) {
     return new Promise((res, rej) => {
       if (!navigator.geolocation) return rej(new Error('GPS tidak tersedia di perangkat/browser ini. Aktifkan Lokasi atau pakai perangkat lain.'));
       let best = null, wid = null; const t0 = Date.now();
@@ -468,7 +468,7 @@ const GPS = {
           const f = { lat: +p.coords.latitude.toFixed(7), lon: +p.coords.longitude.toFixed(7), acc: Math.round(p.coords.accuracy * 10) / 10, alt: p.coords.altitude, at: Date.now(), sim: false };
           if (!best || f.acc < best.acc) best = f;
           onp && onp(best, Date.now() - t0);
-          if (best.acc <= 8) done();
+          if (best.acc <= target) done();
         }, e => { if (!best) { clearTimeout(to); if (wid != null) navigator.geolocation.clearWatch(wid); rej(new Error(e.code === 1 ? 'Izin lokasi ditolak. Aktifkan izin Lokasi untuk aplikasi/browser ini.' : 'GPS gagal: ' + e.message)); } }, { enableHighAccuracy: true, maximumAge: 0, timeout: maxMs });
       } catch (e) { rej(e); }
     });
@@ -542,10 +542,13 @@ const ENT = {
     e.updatedAt = t; if (markDirty) e.sync = 'pending'; await IDB.put('entries', e); SYNC.kick(); return e;
   },
   newNo(ulp) { const d = new Date(); return `GM-${ulpBy(ulp).code}-${String(d.getFullYear()).slice(2)}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${rnd4()}`; },
+  uu: new Map(), // nama pengguna → ULP petugas
+  async petaPetugas() { this.uu = new Map((await IDB.all('users')).map(u => [u.username, u.ulp])); },
   scope(list) {
     const me = AUTH.me, role = AUTH.role(); if (!me) return [];
     const ulpSel = LS.get('ulpSel', me.ulp);
-    if (AUTH.isSup()) return list.filter(e => ulpSel === 'SEMUA' || e.ulp === ulpSel);
+    // Pengawas melihat tiket pelanggan di ULP-nya DAN semua tiket petugas ULP-nya (pelanggan bisa di ULP lain)
+    if (AUTH.isSup()) return list.filter(e => ulpSel === 'SEMUA' || e.ulp === ulpSel || (e.ulpPetugas || this.uu.get(e.createdBy)) === ulpSel || (e.assignedTo && this.uu.get(e.assignedTo) === ulpSel));
     if (role === 'yantek') return list.filter(e => e.createdBy === me.username);
     if (role === 'harmet') return list.filter(e => e.assignedTo === me.username);
     return [];
@@ -557,16 +560,21 @@ const SYNC = {
   busy: false, lagi: false, timer: null, lama: false, gagal: 0, err: '',
   now() { return Date.now() + (LS.get('geser', 0) || 0); }, // waktu server (jam HP bisa salah)
   url() { return (LS.get('serverUrl', null) || CFG.SERVER_URL || '').trim(); },
-  key() { return (LS.get('serverUrl', null) && LS.get('syncKey', null) || CFG.SYNC_KEY || '').trim(); },
+  key() { return (LS.get('serverUrl', null) ? LS.get('syncKey', null) || '' : CFG.SYNC_KEY || '').trim(); },
+  /* tersambung lewat akun: perangkat hanya tahu alamat server; izin diperiksa server dari akun yang masuk */
+  lewatAkun() { return !!this.url() && !this.key(); },
+  bisa() { return !!this.url() && (!!this.key() || !!(AUTH.me && !AUTH.me.guest)); },
   // Kode pengaturan: satu teks/tautan berisi URL server + kunci, agar perangkat lain cukup tempel/klik
-  code() { const j = JSON.stringify({ u: this.url(), k: this.key() }); return 'SIGAP1.' + btoa(unescape(encodeURIComponent(j))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); },
-  link() { return (CFG.WEB_URL || location.href.split('#')[0]) + '#sync=' + this.code(); },
+  code(akun) { const j = JSON.stringify(akun ? { u: this.url() } : { u: this.url(), k: this.key() }); return 'SIGAP1.' + btoa(unescape(encodeURIComponent(j))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); },
+  link(akun) { return (CFG.WEB_URL || location.href.split('#')[0]) + '#sync=' + this.code(akun); },
   applyCode(txt) {
+    const ex = String(txt || '').match(/https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec/); // alamat server saja: izin lewat akun
+    if (ex && !/SIGAP1\./.test(txt)) { LS.set('serverUrl', ex[0]); LS.set('syncKey', ''); LS.set('autoSync', true); LS.set('lastPull', 0); LS.set('rev', 0); LS.set('dbSrv', {}); this.lama = false; this.simpanSambungan(); return { u: ex[0] }; }
     const m = String(txt || '').match(/SIGAP1\.([A-Za-z0-9_-]+)/); if (!m) throw new Error('Kode pengaturan tidak dikenali');
     let b = m[1].replace(/-/g, '+').replace(/_/g, '/'); while (b.length % 4) b += '=';
     let o; try { o = JSON.parse(decodeURIComponent(escape(atob(b)))); } catch (x) { throw new Error('Kode pengaturan rusak/terpotong — salin ulang seluruhnya'); }
-    if (!o || !/^https:\/\/script\.google(usercontent)?\.com\//.test(o.u || '') || !o.k) throw new Error('Kode pengaturan tidak valid');
-    LS.set('serverUrl', o.u.trim()); LS.set('syncKey', String(o.k).trim()); LS.set('autoSync', true); LS.set('lastPull', 0); LS.set('rev', 0); LS.set('dbSrv', {}); this.lama = false; this.simpanSambungan(); return o;
+    if (!o || !/^https:\/\/script\.google(usercontent)?\.com\//.test(o.u || '')) throw new Error('Kode pengaturan tidak valid');
+    LS.set('serverUrl', o.u.trim()); LS.set('syncKey', String(o.k || '').trim()); LS.set('autoSync', true); LS.set('lastPull', 0); LS.set('rev', 0); LS.set('dbSrv', {}); this.lama = false; this.simpanSambungan(); return o;
   },
   /* sambungan permanen: salinan kedua di IndexedDB + minta peramban tidak menghapus penyimpanan aplikasi */
   simpanSambungan() { const u = LS.get('serverUrl', ''); if (u) IDB.kv('sambungan', { u, k: LS.get('syncKey', '') }).catch(() => { }); try { navigator.storage && navigator.storage.persist && navigator.storage.persist().catch(() => { }); } catch (e) { } },
@@ -577,7 +585,7 @@ const SYNC = {
     const u = this.url(); if (!u) throw new Error('URL server sinkron belum diatur (Pengaturan).');
     const ctl = self.AbortController ? new AbortController() : null; const to = setTimeout(() => ctl && ctl.abort(), ms);
     try {
-      const r = await fetch(u, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ ...body, key: this.key(), device: this.device(), user: AUTH.me ? AUTH.me.username : '', role: !AUTH.me ? '' : AUTH.isSup() && /^db/.test(body.action) ? 'pengawas' : AUTH.me.role, ulp: !AUTH.me ? '' : AUTH.isAdmin() ? 'SEMUA ULP' : AUTH.me.ulp, v: CFG.APP_VERSION }), signal: ctl ? ctl.signal : undefined, redirect: 'follow' });
+      const r = await fetch(u, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ key: this.key(), device: this.device(), user: AUTH.me ? AUTH.me.username : '', auth: AUTH.me && !AUTH.me.guest ? AUTH.me.hash : '', ...body, role: !AUTH.me ? '' : AUTH.isSup() && /^db/.test(body.action) ? 'pengawas' : AUTH.me.role, ulp: !AUTH.me ? '' : AUTH.isAdmin() ? 'SEMUA ULP' : AUTH.me.ulp, v: CFG.APP_VERSION }), signal: ctl ? ctl.signal : undefined, redirect: 'follow' });
       const j = await r.json(); if (!j.ok) throw new Error(j.error || 'Server menolak'); return j;
     } finally { clearTimeout(to); }
   },
@@ -585,7 +593,7 @@ const SYNC = {
   async pending() { return (await IDB.all('entries')).filter(e => e.sync === 'pending').length; },
   /* pantau ringan: hanya menanyakan nomor versi data; sinkron penuh dijalankan bila ada yang berubah */
   async cek() {
-    if (this.busy || this.lama || !AUTH.me || !NET.online() || !this.url() || !LS.get('autoSync', true)) return;
+    if (this.busy || this.lama || !AUTH.me || !NET.online() || !this.bisa() || !LS.get('autoSync', true)) return;
     try {
       const t0 = Date.now(), r = await this.call({ action: 'cek', antre: await this.pending() }, 20000); this.jam(r, t0); if (r.tim) LS.set('tim', r.tim);
       if (r.rev !== LS.get('rev', 0) || r.dbRev !== LS.get('dbRev', 0)) this.run(true); else if (this.err) { this.err = ''; UI.netUI(); }
@@ -596,6 +604,7 @@ const SYNC = {
     if (this.busy) { this.lagi = true; return; }
     if (!NET.online()) { if (!silent) UI.toast('Mode Offline — data tetap aman di antrean lokal.', 'bad'); return; }
     if (!this.url()) { if (!silent) UI.toast('Server sinkron belum diatur. Pengawas dapat mengisinya di menu Pengaturan.', 'bad'); return; }
+    if (!this.bisa()) { this.err = 'akun Tamu tidak tersinkron — masuk dengan akun petugas'; if (!silent) UI.toast('Akun Tamu tidak tersinkron ke server. Masuk dengan akun petugas.', 'bad'); UI.netUI(); return; }
     this.busy = true; this.lagi = false; UI.syncState(true); let kabar = [], baru = 0;
     try {
       // 1) tiket, akun, pelanggan manual, koordinat — lebih dulu, supaya peran lain segera menerima
@@ -613,14 +622,16 @@ const SYNC = {
       LS.set('lastPull', r.serverTime || Date.now()); LS.set('lastSync', Date.now()); if (r.rev != null) LS.set('rev', r.rev); if (r.dbRev != null) { LS.set('dbRev', r.dbRev); DBS.set(r.db); } if (r.tim) LS.set('tim', r.tim);
       // 2) foto menyusul bertahap; satu foto bermasalah tidak menahan data lain
       let ids = await PHOTO.antre(), gagalFoto = 0;
-      for (let i = 0; i < ids.length; i += 3) {
-        const chunk = (await Promise.all(ids.slice(i, i + 3).map(x => IDB.get('photos', x)))).filter(p => p && p.data && !p.uploaded); let ok = ids.slice(i, i + 3);
+      const kel = []; for (let i = 0; i < ids.length; i += 3) kel.push(ids.slice(i, i + 3));
+      const kirimFoto = async g => { // dua kiriman berjalan bersamaan: unggah foto ±2× lebih cepat di sinyal lapangan
+        const chunk = (await Promise.all(g.map(x => IDB.get('photos', x)))).filter(p => p && p.data && !p.uploaded); let ok = g;
         if (chunk.length) try {
           const f = await this.call({ action: 'photos', photos: chunk.map(p => ({ id: p.id, entryId: p.entryId, kind: p.kind, data: p.data })) }, 90000);
           for (const p of chunk) { p.uploaded = true; p.driveId = (f.map || {})[p.id] || p.driveId; await IDB.put('photos', p); }
         } catch (e) { console.warn(e); gagalFoto += chunk.length; ok = []; }
         const s = new Set(ok); LS.set('fotoQ', LS.get('fotoQ', []).filter(x => !s.has(x)));
-      }
+      };
+      let ki = 0; await Promise.all([0, 1].map(async () => { while (ki < kel.length) await kirimFoto(kel[ki++]); }));
       if (gagalFoto) throw new Error(`${gagalFoto} foto belum terkirim`);
       this.gagal = 0; this.err = '';
       if (!silent) UI.toast(`Sinkron berhasil · ${ents.length} data terkirim · ${baru} data diterima`, 'ok');
@@ -647,19 +658,23 @@ const SYNC = {
       if (!me || pertama || e.deleted || (akhir && akhir.by === me.username)) continue;
       const ubah = !cur || cur.status !== e.status;
       if (e.sim) continue;
-      if (role === 'pengawas' && (sel === 'SEMUA' || e.ulp === sel)) { if (!cur && e.status === ST.BARU) kabar.push(`Laporan baru: ${e.noTiket} · ${e.nama}`); else if (cur && ubah) kabar.push(`${e.noTiket}: ${e.status}`); }
+      if (role === 'pengawas' && (sel === 'SEMUA' || e.ulp === sel || (e.ulpPetugas || ENT.uu.get(e.createdBy)) === sel)) { if (!cur && e.status === ST.BARU) kabar.push(`Laporan baru: ${e.noTiket} · ${e.nama}`); else if (cur && ubah) kabar.push(`${e.noTiket}: ${e.status}`); }
       if (role === 'harmet' && e.assignedTo === me.username && (!cur || cur.assignedTo !== me.username)) kabar.push(`Tugas baru: ${e.noTiket} · ${e.nama}`);
       if (role === 'yantek' && e.createdBy === me.username && cur && ubah) kabar.push(`${e.noTiket}: ${e.status}`);
     }
-    for (const u of r.users || []) { const cur = await IDB.get('users', u.username); if (!cur || (u.updatedAt || 0) > (cur.updatedAt || 0)) await IDB.put('users', u); }
+    await this.akun(r.users);
     for (const m of r.manual || []) { const cur = await IDB.get('manual', m.idpel); if (!cur || !cur.dirty || (m.at || 0) > (cur.at || 0)) { await IDB.put('manual', m); CUST.manual.set(m.idpel, m); } }
     for (const m of r.coords || []) { const cur = await IDB.get('coords', m.idpel); if (!cur || (m.at || 0) > (cur.at || 0)) await IDB.put('coords', m); }
     return kabar;
   },
-  async pullUsers(ms = 8000) { if (!NET.online() || !this.url()) return null; try { const r = await this.call({ action: 'users' }, ms); DBS.set(r.db); for (const u of r.users || []) { const cur = await IDB.get('users', u.username); if (!cur || (u.updatedAt || 0) > (cur.updatedAt || 0)) await IDB.put('users', u); } return true; } catch (e) { return false; } }
+  /* simpan daftar akun dari server; sidik kata sandi akun lain tidak dikirim server, jadi yang lama dipertahankan */
+  async akun(L) { if (L && L.length) setTimeout(() => ENT.petaPetugas(), 0); for (const u of L || []) { const cur = await IDB.get('users', u.username); if (!cur || (u.updatedAt || 0) > (cur.updatedAt || 0) || (!cur.hash && u.hash)) await IDB.put('users', { ...u, hash: u.hash || (cur && cur.hash) || '' }); } },
+  async pullUsers(ms = 8000) { if (!NET.online() || !this.url() || (this.lewatAkun() && !AUTH.me)) return null; try { const r = await this.call({ action: 'users' }, ms); DBS.set(r.db); await this.akun(r.users); return true; } catch (e) { return false; } },
+  /* masuk lewat server: akun dibuat Pengawas di HP lain langsung bisa dipakai di HP ini */
+  async masuk(un, hash, ms = 25000) { const r = await this.call({ action: 'masuk', user: un, auth: hash }, ms); DBS.set(r.db); if (r.user) await IDB.put('users', { ...r.user, hash }); await this.akun((r.users || []).filter(u => u.username !== un)); return r.user; },
 };
-/* pantau tiap 20 dtk saat aplikasi terlihat, 60 dtk di latar; server versi lama: sinkron penuh tiap 90 dtk */
-setInterval(() => { const t = Date.now(), jeda = SYNC.lama ? 90e3 : document.hidden ? 60e3 : 20e3; if (t - (SYNC._cek || 0) < jeda - 500) return; SYNC._cek = t; if (SYNC.lama) { if (AUTH.me && NET.online() && SYNC.url() && LS.get('autoSync', true)) SYNC.run(true); } else SYNC.cek(); }, 5000);
+/* pantau tiap 15 dtk saat aplikasi terlihat, 60 dtk di latar; server versi lama: sinkron penuh tiap 90 dtk */
+setInterval(() => { const t = Date.now(), jeda = SYNC.lama ? 90e3 : document.hidden ? 60e3 : 15e3; if (t - (SYNC._cek || 0) < jeda - 500) return; SYNC._cek = t; if (SYNC.lama) { if (AUTH.me && NET.online() && SYNC.url() && LS.get('autoSync', true)) SYNC.run(true); } else SYNC.cek(); }, 5000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { SYNC._cek = Date.now(); SYNC.cek(); } });
 
 /* ---------- Penanganan galat global: tampil sebagai notifikasi, tidak membuat aplikasi macet ---------- */

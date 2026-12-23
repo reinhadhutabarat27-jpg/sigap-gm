@@ -33,6 +33,15 @@ Akun petugas bawaan (segera ganti kata sandi lewat **Akun → Ganti Kata Sandi**
 2. **Pengawas** — verifikasi → tugaskan ke Harmet (atau tutup bila normal) → dasbor, peta, Excel.
 3. **Harmet** — tiket → navigasi Maps → GPS verifikasi → status & tindakan → foto after & BA → simpan.
 
+## Yang baru di v2.6.0
+- **Sinkron lewat akun (perbaikan "Menunggu Sinkron")**: sebelumnya setiap HP harus ditempeli kode rahasia; HP yang belum ditempeli menyimpan entri selamanya sebagai *Menunggu Sinkron* dan Pengawas tidak melihatnya. Sekarang HP cukup tahu alamat server (`…/exec`) lalu petugas **masuk dengan akunnya sendiri**. Server memeriksa nama pengguna + sidik kata sandi di lembar `USERS`, jadi akun yang dibuat Pengawas langsung bisa dipakai di HP mana pun.
+- Peran ditentukan server: Yantek/Harmet hanya bisa mengubah akunnya sendiri; Pengawas mengelola akun sampai tingkat Pengawas; sidik kata sandi akun lain tidak dikirim ke HP.
+- **Tautan bagikan tanpa kunci**: Pengaturan & Sinkron → *Bagikan ke perangkat lain* sekarang hanya berisi alamat server.
+- Pengawas melihat semua tiket petugas ULP-nya, termasuk pelanggan di ULP lain; pantauan tiap 15 detik.
+- **Form entri sederhana**: IDPEL, No. meter (ketik/pindai barcode), merek, tahun meter, jenis meter (piringan, counter/register, semi elektronik, digital, AMI, AMR), jenis pelanggan (prabayar/pascabayar), GPS satelit presisi (wajib, ±20 m), jenis gangguan dengan kotak cari, status kunjungan opsional. Nama, alamat, tarif/daya, wilayah, dan gardu tidak ditampilkan lagi tetapi tetap tersimpan di tiket dari database.
+- Unggah foto berjalan paralel; ekspor Excel mengambil foto secara paralel.
+- **Wajib**: perbarui kode server (`server/Code.gs`) → *Terapkan → Kelola penerapan → ✏️ → Versi baru*.
+
 ## Yang baru di v2.5.2
 - **v2.5.2**: tombol sambungkan ke server di halaman masuk.
 - **v2.5.1**: data pelanggan tiruan dihapus, database asli diunduh dari server; pembuat data, GPS, dan foto tiruan dihapus dari aplikasi; alat uji pengembang ada di `tests/alat_uji.js`.

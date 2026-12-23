@@ -9,6 +9,10 @@
  *  4. Terapkan → Penerapan baru → Aplikasi web. Jalankan sebagai: Saya. Akses: Siapa saja. Buka alamat /exec sekali.
  *  5. Google Drive → folder SIGAP-GM → "KODE SAMBUNGAN (RAHASIA).txt": salin kodenya ke aplikasi, Akun → Pengaturan & Sinkron → Uji koneksi.
  *  Kunci bocor? Jalankan "gantiKunci", lalu pasang kode sambungan baru di tiap perangkat. Periksa server: jalankan "ujiServer".
+ *
+ * v2.6 — SAMBUNG LEWAT AKUN: HP petugas tidak perlu kode rahasia. Cukup alamat /exec (Pengaturan & Sinkron → "Bagikan ke
+ *  perangkat lain" membuat tautan tanpa kunci), lalu petugas masuk dengan akunnya. Server mencocokkan akun di lembar USERS.
+ *  MEMPERBARUI: tempel ulang file ini → Simpan → Terapkan → Kelola penerapan → ✏️ → Versi: Versi baru → Terapkan (alamat tetap).
  */
 var APP_NAME = 'SIGAP-GM Server';
 var APP_URL = 'https://reinhadhutabarat27-jpg.github.io/sigap-gm/';
@@ -25,17 +29,19 @@ function doPost(e) {
     var req = JSON.parse((e && e.postData && e.postData.contents) || '{}');
     var kunci = PropertiesService.getScriptProperties().getProperty('SYNC_KEY');
     if (!kunci) throw new Error('Server belum disiapkan: jalankan fungsi setup');
-    if (req.key !== kunci) throw new Error('Kunci sinkron salah');
+    var siapa = pemanggil_(req, kunci); // kunci sambungan ATAU akun petugas (nama pengguna + sidik kata sandi)
+    if (!siapa.kunci) { req.role = siapa.role; req.ulp = siapa.ulp; req.user = siapa.username; } // peran dari server, bukan dari perangkat
     switch (req.action) {
+      case 'masuk': out = { ok: true, user: tanpaSandi_(siapa.akun, true), users: akunUntuk_(siapa), db: dbInfo_(), rev: rev_(), serverTime: Date.now() }; break;
       case 'ping': out = { ok: true, name: APP_NAME, version: '2.4', serverTime: Date.now(), spreadsheet: ss_().getUrl(), owner: 'folder SIGAP-GM', folder: folder_('SIGAP-GM').getUrl(), stats: { entries: readRows_('TIKET').length, photos: readRows_('FOTO').length } }; break;
-      case 'users': out = { ok: true, users: readJson_('USERS'), db: dbInfo_(), serverTime: Date.now() }; break;
+      case 'users': out = { ok: true, users: akunUntuk_(siapa), db: dbInfo_(), serverTime: Date.now() }; break;
       case 'cek': out = { ok: true, rev: rev_(), dbRev: dbRev_(), tim: hadir_(req), serverTime: Date.now() }; break;
       case 'dbPart': out = dbPart_(req); break;
       case 'dbPut': out = withLock_(function () { return dbPut_(req); }); break;
       case 'dbSet': out = withLock_(function () { return dbSet_(req); }); break;
       case 'photos': out = withLock_(function () { return savePhotos_(req.photos || []); }); break;
       case 'photo': out = getPhoto_(req.id); break;
-      case 'sync': out = withLock_(function () { return sync_(req); }); break;
+      case 'sync': out = withLock_(function () { req.users = saringAkun_(req.users, siapa); var o = sync_(req); o.users = akunUntuk_(siapa); return o; }); break;
       default: throw new Error('Aksi tidak dikenal: ' + req.action);
     }
   } catch (err) {
@@ -80,6 +86,56 @@ function readRows_(n) { var sh = sheet_(n); var last = sh.getLastRow(); if (last
 function readJson_(n, since, juga) {
   var jc = HEAD[n].length - 1; return readRows_(n).filter(function (r) { return !since || Number(r[1]) > since || (juga && juga[r[0]]); }).map(function (r) { try { return JSON.parse(r[jc]); } catch (e) { return null; } }).filter(Boolean);
 }
+/* ---------- akun petugas: masuk ke server tanpa kode sambungan ----------
+   Perangkat cukup tahu alamat /exec. Setiap permintaan membawa nama pengguna + sidik kata sandi (SHA-256, sama dengan
+   yang disimpan aplikasi). Akun dicocokkan dengan lembar USERS; akun bawaan aplikasi dikenali dari daftar di bawah. */
+var LV_ = { yantek: 1, harmet: 1, pengawas: 2, admin: 3, owner: 4 };
+var BAWAAN_ = (function () {
+  var o = {}, U = [['medantimur', 'MEDAN TIMUR'], ['belawan', 'BELAWAN'], ['helvetia', 'HELVETIA'], ['labuhan', 'LABUHAN'], ['denai', 'DENAI']];
+  function t(x) { return x.toLowerCase().replace(/\b\w/g, function (c) { return c.toUpperCase(); }); }
+  U.forEach(function (u) { o['yantek' + u[0]] = ['yantek' + u[0] + '@123', 'yantek', u[1], 'Yantek ' + t(u[1])]; o['harmet' + u[0]] = ['harmet' + u[0] + '@123', 'harmet', u[1], 'Harmet ' + t(u[1])]; });
+  o.plnmedantimur = ['plntimur@123', 'pengawas', 'MEDAN TIMUR', 'Pengawas Medan Timur']; o.plnbelawan = ['plnbelawan@123', 'pengawas', 'BELAWAN', 'Pengawas Belawan'];
+  o.plnhelvetia = ['plnhelvetia@123', 'pengawas', 'HELVETIA', 'Pengawas Helvetia']; o.plnlabuhan = ['plnlabuhan@123', 'pengawas', 'LABUHAN', 'Pengawas Labuhan'];
+  o.plndenai = ['plndenai@123', 'pengawas', 'DENAI', 'Pengawas Denai']; o.petugasmedantimur = ['plntimur@123', 'pengawas', 'MEDAN TIMUR', 'Petugas Survey Medan Timur'];
+  return o;
+})();
+function sha_(s) { return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, s, Utilities.Charset.UTF_8).map(function (b) { return ('0' + (b & 255).toString(16)).slice(-2); }).join(''); }
+function akunMap_() {
+  var c = CacheService.getScriptCache(), k = 'AKUN_' + (PropertiesService.getScriptProperties().getProperty('UREV') || 0), m = null;
+  try { m = JSON.parse(c.get(k) || 'null'); } catch (e) { }
+  if (!m) { m = {}; readJson_('USERS').forEach(function (u) { if (u && u.username) m[String(u.username).toLowerCase()] = u; }); try { c.put(k, JSON.stringify(m), 21600); } catch (e) { } }
+  return m;
+}
+function pemanggil_(req, kunci) {
+  if (req.key && req.key === kunci) return { kunci: true, role: req.role || 'owner', ulp: req.ulp || '', username: req.user || '', akun: null };
+  var un = String(req.user || '').toLowerCase(), auth = String(req.auth || '');
+  if (!un || !/^[0-9a-f]{64}$/.test(auth)) throw new Error(req.key ? 'Kunci sinkron salah' : 'Masuk dengan akun petugas untuk tersambung ke server');
+  var a = akunMap_()[un];
+  if (!a && BAWAAN_[un] && auth === sha_('sigapgm:' + un + ':' + BAWAAN_[un][0])) { var b = BAWAAN_[un]; a = { username: un, nama: b[3], role: b[1], ulp: b[2], active: true, hash: auth, updatedAt: 0, by: 'system', bawaan: true }; }
+  if (!a) throw new Error('Akun "' + un + '" belum terdaftar di server. Minta Pengawas membuat akun Anda (menu Akun), lalu masuk lagi.');
+  if (a.active === false) throw new Error('Akun dinonaktifkan. Hubungi Pengawas.');
+  if (a.hash !== auth) throw new Error('Kata sandi akun berbeda dengan di server. Masuk dengan kata sandi terbaru.');
+  return { kunci: false, role: a.role, ulp: a.ulp, username: un, akun: a };
+}
+/** Data akun yang dikirim ke perangkat: sidik kata sandi hanya untuk akun sendiri (dan semua akun bagi pemegang kunci). */
+function tanpaSandi_(u, milikSendiri) { if (!u) return u; var o = Object.assign({}, u); if (!milikSendiri) delete o.hash; return o; }
+function akunUntuk_(siapa) {
+  var L = readJson_('USERS'); if (siapa.kunci) return L;
+  return L.map(function (u) { return tanpaSandi_(u, String(u.username).toLowerCase() === siapa.username); });
+}
+/** Petugas hanya boleh mengubah akunnya sendiri (ganti kata sandi); Pengawas mengelola akun sampai tingkat Pengawas; Admin/Owner semua. */
+function saringAkun_(list, siapa) {
+  if (!list || !list.length || siapa.kunci) return list || [];
+  var m = akunMap_(), lv = LV_[siapa.role] || 0;
+  return list.filter(function (u) {
+    var un = String(u.username || '').toLowerCase(), lama = m[un];
+    if (lv >= 3) return siapa.role === 'owner' || (LV_[u.role] || 9) <= 3;
+    if (lv === 2) return (LV_[u.role] || 9) <= 2 && (!lama || (LV_[lama.role] || 9) <= 2);
+    if (un !== siapa.username) return false;
+    if (lama) { u.role = lama.role; u.ulp = lama.ulp; u.active = lama.active; } else { u.role = siapa.role; u.ulp = siapa.ulp; }
+    return true;
+  });
+}
 /* ---------- penanda perubahan & perangkat aktif (dipantau aplikasi, tanpa membuka spreadsheet) ---------- */
 function rev_() { return Number(PropertiesService.getScriptProperties().getProperty('REV') || 0); }
 function naikRev_() { PropertiesService.getScriptProperties().setProperty('REV', String(Date.now())); }
@@ -97,7 +153,7 @@ function dbTulis_(k, v) { PropertiesService.getScriptProperties().setProperty(k,
 function dbRev_() { return Number(PropertiesService.getScriptProperties().getProperty('DBREV') || 0); }
 function dbInfo_() { var d = dbBaca_('DB'), o = {}; Object.keys(d).forEach(function (k) { var x = d[k]; o[k] = { ver: x.ver, n: x.n, bytes: x.bytes, tanggal: x.tanggal, np: x.parts.length, at: x.at }; }); return o; }
 function dbBuang_(ids) { (ids || []).forEach(function (id) { if (id) try { DriveApp.getFileById(id).setTrashed(true); } catch (e) { } }); }
-function dbCek_(req) { if (DB_SLUG.indexOf(req.slug) < 0) throw new Error('ULP tidak dikenal'); if (req.role && req.role !== 'pengawas') throw new Error('Hanya Pengawas yang dapat mengirim database'); }
+function dbCek_(req) { if (DB_SLUG.indexOf(req.slug) < 0) throw new Error('ULP tidak dikenal'); if (req.role && (LV_[req.role] || 0) < 2) throw new Error('Hanya Pengawas yang dapat mengirim database'); }
 function dbPut_(req) {
   dbCek_(req); var k = 'DBU_' + req.slug, u = dbBaca_(k), i = Number(req.i);
   if (u.ver !== req.ver) { dbBuang_(u.parts); u = { ver: String(req.ver).slice(0, 40), parts: [] }; }
@@ -154,6 +210,7 @@ function sync_(req) {
       'https://www.google.com/maps/search/?api=1&query=' + e.lat + ',' + e.lon, e.assignedName || '', e.status, d_(e.selesaiAt), e.h_catatan || '', e.deleted ? 'YA' : '', e.sim ? 'YA' : ''];
   }, gabung_);
   upsert_('USERS', req.users, function (u) { return u.username; }, function (u) { return [u.username, u.nama, u.role, u.ulp, u.active ? 'YA' : 'TIDAK']; });
+  if (req.users && req.users.length) PropertiesService.getScriptProperties().setProperty('UREV', String(Date.now()));
   upsert_('MANUAL', (req.manual || []).map(function (m) { m.updatedAt = m.updatedAt || m.at; return m; }), function (m) { return m.idpel; }, function (m) { return ["'" + m.idpel, "'" + (m.nokwh || ''), m.nama, m.alamat, m.ulp]; });
   upsert_('KOORDINAT', (req.coords || []).map(function (c) { c.updatedAt = c.updatedAt || c.at; return c; }), function (c) { return c.idpel; }, function (c) { return ["'" + c.idpel, c.lat, c.lon, c.acc, c.by]; });
   // tiket yang baru dikirim selalu dikembalikan, jadi perangkat memegang hasil gabungan yang sama dengan server
