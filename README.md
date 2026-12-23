@@ -8,8 +8,9 @@ Aplikasi lapangan untuk mencatat gangguan kWh meter, verifikasi Pengawas, penuga
 |---|---|
 | Aplikasi web | https://reinhadhutabarat27-jpg.github.io/sigap-gm/ |
 | Halaman unduhan | https://reinhadhutabarat27-jpg.github.io/sigap-gm/download/ |
-| APK Android | https://reinhadhutabarat27-jpg.github.io/sigap-gm/download/SIGAP-GM-v2.5.2.apk |
-| Windows (offline) | https://reinhadhutabarat27-jpg.github.io/sigap-gm/download/SIGAP-GM-v2.5.2-Windows.zip — ekstrak, klik dua kali `Jalankan SIGAP-GM.bat` |
+| APK Android | https://reinhadhutabarat27-jpg.github.io/sigap-gm/download/SIGAP-GM-v2.7.0.apk |
+| Windows (pemasang) | https://reinhadhutabarat27-jpg.github.io/sigap-gm/download/SIGAP-GM-v2.7.0-Setup.exe — klik dua kali, ikon muncul di Desktop, tanpa hak administrator |
+| Windows (ZIP) | https://reinhadhutabarat27-jpg.github.io/sigap-gm/download/SIGAP-GM-v2.7.0-Windows.zip — ekstrak, klik dua kali `Jalankan SIGAP-GM.bat` |
 | Video database pelanggan | https://reinhadhutabarat27-jpg.github.io/sigap-gm/download/video-database.mp4 |
 | Video panduan | `docs/video/panduan-sigap-gm.mp4` (Full HD 1920×1080, peragaan APK Android + aplikasi web, narasi suara Bahasa Indonesia, ±3,5 menit) |
 
@@ -73,6 +74,7 @@ Setiap orang masuk memakai akunnya sendiri. Akun dibuat Pengawas, Admin, atau Ow
 - **DIL sebagai database aplikasi**: ketik **IDPEL** atau **No. meter** → nama, alamat, tarif/daya, merek/tahun tera, gardu, kelurahan, kecamatan, kab/kota & jenis layanan **terisi otomatis**. Bila pelanggan ada di ULP lain, database ULP itu dibuka otomatis (±1 detik). **Koordinat tidak diambil dari database** — selalu dari GPS di lokasi pelanggan.
 - **Tidak ada di database** → form isian manual langsung terbuka; **semua kolom** bisa diisi dan disimpan (tersimpan di perangkat & ikut tersinkron).
 - **Edit data**: data DIL yang tidak sesuai bisa dikoreksi petugas (tombol *Edit data*); data asli DIL tetap ada dan bisa dikembalikan.
+- **Pemasang Windows**: `tools/make_windows_setup.sh <paket.zip> <keluaran.exe>` (NSIS) membuat Setup.exe dari paket ZIP.
 - **Windows offline**: paket ZIP dengan peluncur `Jalankan SIGAP-GM.bat` (server lokal PowerShell bawaan Windows, tanpa instalasi) → terbuka di Edge/Chrome seperti aplikasi, GPS/kamera/offline berfungsi. Buat dengan `tools/make_windows_zip.sh <folder_app> <zip>`.
 - **iPhone / perangkat apa pun**: buka versi web → menu Pelanggan → Impor DIL (file `.sigap.js` atau Excel DIL).
 - Perbaikan: database pelanggan kini ikut tersimpan offline sejak kunjungan pertama.
