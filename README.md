@@ -12,7 +12,7 @@ Aplikasi lapangan untuk mencatat gangguan kWh meter, verifikasi Pengawas, penuga
 | Windows (pemasang) | https://reinhadhutabarat27-jpg.github.io/sigap-gm/download/SIGAP-GM-v2.7.0-Setup.exe — klik dua kali, ikon muncul di Desktop, tanpa hak administrator |
 | Windows (ZIP) | https://reinhadhutabarat27-jpg.github.io/sigap-gm/download/SIGAP-GM-v2.7.0-Windows.zip — ekstrak, klik dua kali `Jalankan SIGAP-GM.bat` |
 | Video database pelanggan | https://reinhadhutabarat27-jpg.github.io/sigap-gm/download/video-database.mp4 |
-| Video panduan | `docs/video/panduan-sigap-gm.mp4` (Full HD 1920×1080, peragaan APK Android + aplikasi web, narasi suara Bahasa Indonesia, ±3,5 menit) |
+| Video panduan | `docs/video/panduan-sigap-gm.mp4` (Full HD 1920×1080, alur lengkap Yantek → Pengawas → Harmet di v2.7.0, narasi suara Bahasa Indonesia, ±6 menit) |
 
 ## Akun
 Setiap orang masuk memakai akunnya sendiri. Akun dibuat Pengawas, Admin, atau Owner di menu **Lainnya → Manajemen Akun User**. Mode Tamu dimatikan (`GUEST_MODE: false` di `config.js`).
