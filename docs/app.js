@@ -1111,7 +1111,11 @@ function showLogin() {
       if (SYNC.lewatAkun()) { // tersambung lewat akun: server memeriksa akun ini, akun buatan Pengawas langsung bisa dipakai
         b.textContent = 'Menghubungi server…';
         try { await SYNC.masuk(un, await passHash(un, $('#lgPass').value), ada ? 12000 : 30000); }
-        catch (e) { const jaringan = e.name === 'AbortError' || /fetch|network|load failed/i.test(e.message); if (!jaringan) throw new Error(e.message); if (!ada) throw new Error('Server belum menjawab, jadi akun ini belum bisa diperiksa. Periksa sinyal lalu tekan Masuk lagi.'); }
+        catch (e) { const jaringan = e.name === 'AbortError' || /fetch|network|load failed/i.test(e.message); if (!jaringan) {
+            const lok = /belum terdaftar/i.test(e.message) && await IDB.get('users', un); // Owner/Admin dari build internal: perlu didaftarkan sekali memakai kode pengelola
+            if (lok && (lok.role === 'owner' || lok.role === 'admin') && lok.hash === await passHash(un, $('#lgPass').value)) { const s = $('#lgSambung'); s.textContent = 'Tempel kode pengelola'; s.classList.remove('hide'); throw new Error('Akun pengelola ini belum terdaftar di server. Tekan "Tempel kode pengelola" sekali di perangkat ini, lalu masuk lagi. Kodenya ada di Google Drive: SIGAP-GM → KODE SAMBUNGAN (RAHASIA).'); }
+            throw new Error(e.message);
+          } if (!ada) throw new Error('Server belum menjawab, jadi akun ini belum bisa diperiksa. Periksa sinyal lalu tekan Masuk lagi.'); }
         await AUTH.login(un, $('#lgPass').value); $('#lgPass').value = ''; $('#login').classList.add('hide'); $('#boot').classList.remove('hide'); return await enterApp(t => { const e = $('#bootMsg'); if (e) e.textContent = t; }, v => { const e = $('#bootBar'); if (e) e.style.width = v + '%'; });
       }
       let dapat = await SYNC.pullUsers(ada ? 8000 : 30000); if (dapat === false && !ada) { b.textContent = 'Menghubungi server…'; dapat = await SYNC.pullUsers(30000); }
