@@ -96,7 +96,7 @@ var BAWAAN_ = (function () {
   U.forEach(function (u) { o['yantek' + u[0]] = ['yantek' + u[0] + '@123', 'yantek', u[1], 'Yantek ' + t(u[1])]; o['harmet' + u[0]] = ['harmet' + u[0] + '@123', 'harmet', u[1], 'Harmet ' + t(u[1])]; });
   o.plnmedantimur = ['plntimur@123', 'pengawas', 'MEDAN TIMUR', 'Pengawas Medan Timur']; o.plnbelawan = ['plnbelawan@123', 'pengawas', 'BELAWAN', 'Pengawas Belawan'];
   o.plnhelvetia = ['plnhelvetia@123', 'pengawas', 'HELVETIA', 'Pengawas Helvetia']; o.plnlabuhan = ['plnlabuhan@123', 'pengawas', 'LABUHAN', 'Pengawas Labuhan'];
-  o.plndenai = ['plndenai@123', 'pengawas', 'DENAI', 'Pengawas Denai']; o.petugasmedantimur = ['plntimur@123', 'pengawas', 'MEDAN TIMUR', 'Petugas Survey Medan Timur'];
+  o.plndenai = ['plndenai@123', 'pengawas', 'DENAI', 'Pengawas Denai']; o.petugasmedantimur = ['plntimur@123', 'yantek', 'MEDAN TIMUR', 'Petugas Survey Medan Timur'];
   return o;
 })();
 function sha_(s) { return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, s, Utilities.Charset.UTF_8).map(function (b) { return ('0' + (b & 255).toString(16)).slice(-2); }).join(''); }

@@ -13,25 +13,31 @@ Aplikasi lapangan untuk mencatat gangguan kWh meter, verifikasi Pengawas, penuga
 | Video database pelanggan | https://reinhadhutabarat27-jpg.github.io/sigap-gm/download/video-database.mp4 |
 | Video panduan | `docs/video/panduan-sigap-gm.mp4` (Full HD 1920×1080, peragaan APK Android + aplikasi web, narasi suara Bahasa Indonesia, ±3,5 menit) |
 
-## Masuk tanpa akun
-Tekan **Masuk sebagai Tamu — tanpa akun**. Semua fitur bisa dicoba; data tersimpan di perangkat itu saja.
+## Akun
+Setiap orang masuk memakai akunnya sendiri. Akun dibuat Pengawas, Admin, atau Owner di menu **Lainnya → Manajemen Akun User**. Mode Tamu dimatikan (`GUEST_MODE: false` di `config.js`).
 
-Akun petugas bawaan (segera ganti kata sandi lewat **Akun → Ganti Kata Sandi**):
+| Peran | Akses |
+|---|---|
+| Yantek | Dasbor, Entri, Riwayat miliknya, cari pelanggan, akun sendiri |
+| Harmet | Dasbor, Tugas miliknya, Riwayat, cari pelanggan, akun sendiri |
+| Pengawas | Verifikasi, penugasan, analitik, akun petugas ULP, impor database, cadangan |
+| Admin | Seperti Pengawas untuk semua ULP |
+| Owner | Wewenang penuh, termasuk mengelola Admin dan melihat aplikasi sebagai peran lain |
 
-| Peran | Nama pengguna | Kata sandi |
-|---|---|---|
-| Yantek | yantekmedantimur / yantekbelawan / yantekhelvetia / yanteklabuhan / yantekdenai | (nama pengguna)@123 |
-| Harmet | harmetmedantimur / harmetbelawan / harmethelvetia / harmetlabuhan / harmetdenai | (nama pengguna)@123 |
-| Pengawas | plnmedantimur | plntimur@123 |
-| Pengawas | plnbelawan / plnhelvetia / plnlabuhan / plndenai | (nama pengguna)@123 |
-| Petugas survey (semua peran) | petugasmedantimur | plntimur@123 |
-
-> Kata sandi akun bawaan tercantum di kode sumber publik. Untuk pemakaian sungguhan, ganti semua kata sandi dan aktifkan server sinkron dengan `SYNC_KEY` baru.
+> Kata sandi akun bawaan ada di kode sumber publik. Ganti semuanya sebelum dipakai sungguhan.
 
 ## Alur kerja
 1. **Yantek** — pelanggan → GPS → jenis gangguan/kunjungan/catatan (saran AI otomatis) → foto before & BA → simpan.
 2. **Pengawas** — verifikasi → tugaskan ke Harmet (atau tutup bila normal) → dasbor, peta, Excel.
 3. **Harmet** — tiket → navigasi Maps → GPS verifikasi → status & tindakan → foto after & BA → simpan.
+
+## Yang baru di v2.7.0
+- **Isian entri tinggal pilih** (merek, tahun, jenis meter, jenis pelanggan, gangguan, kunjungan, catatan) dan bisa diketik sendiri bila tidak menggambarkan kondisi lapangan; nilai asli dari database tetap ditampilkan.
+- Ketik sebagian IDPEL / No. meter untuk memunculkan daftar pelanggan.
+- Jenis gangguan **Meter terbakar** dan **Terminal kWh terbakar** di urutan teratas (nama lama di tiket lama disamakan otomatis); "CT/PT rusak" dihapus.
+- Petugas hanya mendapat menu petugas; isi cepat akun dan Mode Tamu dihapus dari halaman masuk; `petugasmedantimur` kini berperan Yantek.
+- Hanya Owner yang bisa melihat aplikasi sebagai peran lain.
+- `SERVER_LAMA` di `config.js`: perangkat yang masih memakai alamat server lama pindah sendiri ke `SERVER_URL`.
 
 ## Yang baru di v2.6.0
 - **Sinkron lewat akun (perbaikan "Menunggu Sinkron")**: sebelumnya setiap HP harus ditempeli kode rahasia; HP yang belum ditempeli menyimpan entri selamanya sebagai *Menunggu Sinkron* dan Pengawas tidak melihatnya. Sekarang HP cukup tahu alamat server (`…/exec`) lalu petugas **masuk dengan akunnya sendiri**. Server memeriksa nama pengguna + sidik kata sandi di lembar `USERS`, jadi akun yang dibuat Pengawas langsung bisa dipakai di HP mana pun.

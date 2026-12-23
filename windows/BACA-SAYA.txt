@@ -11,9 +11,9 @@ SIGAP-GM untuk Windows (offline, tanpa instalasi)
 4. Untuk berhenti: tutup jendela hitam.
 
 Catatan
-- Tidak perlu internet, tidak perlu akun Google/Gmail. Tekan "Masuk sebagai Tamu" untuk mencoba.
+- Tidak perlu internet, tidak perlu akun Google/Gmail. Masuk memakai akun dari Pengawas.
 - Data tersimpan di browser komputer ini. Pakai menu Lainnya > Cadangkan untuk memindahkan data.
 - Bila muncul peringatan Windows SmartScreen: klik "More info" > "Run anyway".
 - Bila port 8787 terpakai, aplikasi otomatis memakai 8788-8797
   (data yang tersimpan terikat ke nomor port; usahakan selalu port yang sama).
-- Database DIL: menu Pelanggan > Impor DIL (file Excel DIL atau file .sigap.js).
+- Database DIL: menu Pelanggan > Impor DIL (file Excel DIL atau file .sigap.js).

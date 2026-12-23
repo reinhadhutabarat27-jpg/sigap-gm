@@ -95,11 +95,15 @@ const ULPS = [
 const ulpBy = n => ULPS.find(u => u.name === n || u.key === n || u.slug === n) || ULPS[0];
 /* jenis kerusakan kWh meter per layanan; nama lama dipertahankan supaya riwayat & statistik tetap cocok */
 const JENIS_GRUP = [
+  ['UMUM', 'Terbakar (utamakan keselamatan)', ['Meter terbakar', 'Terminal kWh terbakar']],
   ['PRABAYAR', 'Meter prabayar (token)', ['Tombol rusak', 'Display blank', 'Display error', 'Display minus', 'Relai lemah/rusak', 'Token ditolak/gagal masuk', 'Token masuk, kredit tidak bertambah', 'Kredit tidak berkurang', 'Kredit cepat habis', 'Listrik padam, kredit masih ada', 'Kode PERIKSA/tamper', 'Perlu pembaruan KRN (token lama)', 'Alarm berbunyi terus', 'Lampu indikator mati']],
-  ['PASCABAYAR', 'Meter pascabayar', ['Piringan tidak berputar', 'Piringan berputar mundur', 'Piringan tersendat', 'Angka stand macet', 'Angka stand buram/tidak terbaca', 'Display meter elektronik mati', 'Pemakaian tidak wajar/meter boros', 'Jam atau tarif WBP/LWBP tidak sesuai', 'CT/PT rusak']],
-  ['UMUM', 'Prabayar & pascabayar', ['Gangguan sinyal/koneksi (AMR)', 'Terminal terbakar', 'Terminal longgar/kendor', 'kWh meter terbakar', 'kWh meter mati total', 'Kaca/tutup meter pecah', 'Kemasukan air/serangga', 'Segel rusak/putus', 'kWh meter hilang', 'kWh meter tua/lewat masa tera', 'Salah pengawatan', 'MCB rusak', 'MCB sering trip', 'Kotak APP rusak', 'Kabel/Jaringan putus', 'Akses lokasi terkendala', 'Tidak ada gangguan/Normal', 'Lainnya']]
+  ['PASCABAYAR', 'Meter pascabayar', ['Piringan tidak berputar', 'Piringan berputar mundur', 'Piringan tersendat', 'Angka stand macet', 'Angka stand buram/tidak terbaca', 'Display meter elektronik mati', 'Pemakaian tidak wajar/meter boros', 'Jam atau tarif WBP/LWBP tidak sesuai']],
+  ['UMUM', 'Prabayar & pascabayar', ['Gangguan sinyal/koneksi (AMR)', 'Terminal longgar/kendor', 'kWh meter mati total', 'Kaca/tutup meter pecah', 'Kemasukan air/serangga', 'Segel rusak/putus', 'kWh meter hilang', 'kWh meter tua/lewat masa tera', 'Salah pengawatan', 'MCB rusak', 'MCB sering trip', 'Kotak APP rusak', 'Kabel/Jaringan putus', 'Akses lokasi terkendala', 'Tidak ada gangguan/Normal', 'Lainnya']]
 ];
 const JENIS = JENIS_GRUP.flatMap(g => g[2]);
+/* tiket lama memakai nama lama; disamakan saat dibaca supaya statistik & filter tetap utuh */
+const JENIS_LAMA = { 'Terminal terbakar': 'Terminal kWh terbakar', 'kWh meter terbakar': 'Meter terbakar' };
+const jenisBaku = e => { if (e && JENIS_LAMA[e.jenis]) e.jenis = JENIS_LAMA[e.jenis]; return e; };
 const layananDari = t => /^PRA/i.test(t || '') ? 'PRABAYAR' : /^PAS[CK]A/i.test(t || '') ? 'PASCABAYAR' : '';
 const wilayah = e => [e.kel && 'Kel. ' + e.kel, e.kec && 'Kec. ' + e.kec, e.kab].filter(Boolean).join(', ') || '-';
 const KUNJ = ['Bertemu pelanggan', 'Rumah kosong / tidak ada orang', 'Ditolak pelanggan', 'Alamat tidak ditemukan', 'Meter di luar jangkauan'];
@@ -115,7 +119,8 @@ const NLP_RULES = [
   ['Display blank', /\b(blank|mati total|gelap|tidak menyala|tdk menyala|lcd mati|layar mati|display mati|padam)\b/g, 3],
   ['Display error', /\b(error|eror|err\d*|kode error|periksa|check|tamper)\b/g, 3],
   ['Display minus', /\b(minus|negatif|kredit minus|sisa minus)\b/g, 3.2],
-  ['Terminal terbakar', /\b(terbakar|gosong|meleleh|hangus|bau hangus|terminal panas|percikan|loss contact|lepas kontak)\b/g, 3.4],
+  ['Terminal kWh terbakar', /\b(terbakar|gosong|meleleh|hangus|bau hangus|terminal panas|percikan|loss contact|lepas kontak)\b/g, 3.4],
+  ['Meter terbakar', /\b((kwh )?meter (ikut |habis |sudah )?(terbakar|hangus|gosong|meleleh)|kwh (terbakar|hangus|gosong|meleleh))\b/g, 7],
   ['Tombol rusak', /\b(tombol|keypad|key pad|tidak bisa ditekan|tdk bisa input|tidak bisa input token|tombol macet)\b/g, 3],
   ['Relai lemah/rusak', /\b(relai|relay|rele|trip|jeglek|klik|putus sambung|byar pet)\b/g, 3],
   ['Piringan tidak berputar', /\b(piringan|tidak berputar|tdk berputar|macet|stand tetap|stan tidak naik)\b/g, 3],
@@ -408,19 +413,22 @@ SEED.push(['plnbelawan', 'plnbelawan@123', 'pengawas', 'BELAWAN', 'Pengawas Bela
 SEED.push(['plnhelvetia', 'plnhelvetia@123', 'pengawas', 'HELVETIA', 'Pengawas Helvetia']);
 SEED.push(['plnlabuhan', 'plnlabuhan@123', 'pengawas', 'LABUHAN', 'Pengawas Labuhan']);
 SEED.push(['plndenai', 'plndenai@123', 'pengawas', 'DENAI', 'Pengawas Denai']);
-SEED.push(['petugasmedantimur', 'plntimur@123', 'pengawas', 'MEDAN TIMUR', 'Petugas Survey Medan Timur']);
+SEED.push(['petugasmedantimur', 'plntimur@123', 'yantek', 'MEDAN TIMUR', 'Petugas Survey Medan Timur']);
 function titleCase(s) { return String(s).toLowerCase().replace(/\b\w/g, c => c.toUpperCase()); }
 
 const AUTH = {
   me: null,
   async seed() {
     const have = await IDB.all('users');
+    for (const u of have) if (u.username === 'petugasmedantimur' && u.role === 'pengawas' && !u.updatedAt) { u.role = 'yantek'; await IDB.put('users', u); } // akun petugas hanya sebagai petugas
+    /* akun tertanam dari paket internal yang lebih baru (mis. sandi Owner diatur ulang) menggantikan yang lama; perubahan sesudahnya tetap menang */
+    for (const a of self.SIGAP_AKUN || []) { const u = have.find(x => x.username === a.username); if (u && LEVEL[a.role] && a.updatedAt > (u.updatedAt || 0)) { Object.assign(u, a, { active: true, dirty: true }); await IDB.put('users', u); } }
     for (const u of have) if (/ \((Demo All Role|Mode Demo)\)$/.test(u.nama || '')) { u.nama = u.nama.replace(/ \([^)]*\)$/, ''); await IDB.put('users', u); } // nama bawaan versi lama
     const names = new Set(have.map(u => u.username));
     const add = [];
     for (const [username, pw, role, ulp, nama] of SEED) if (!names.has(username)) add.push({ username, nama, role, ulp, active: true, hash: await passHash(username, pw), createdAt: 0, updatedAt: 0, by: 'system' });
     /* akun utama (Owner/Admin) hanya ada di paket internal: self.SIGAP_AKUN = [{username,nama,role,ulp,hash}]. updatedAt 1 = kalah dari perubahan apa pun di server */
-    for (const a of self.SIGAP_AKUN || []) if (!names.has(a.username) && LEVEL[a.role]) add.push({ ...a, active: true, createdAt: 0, updatedAt: 1, by: 'system', dirty: true });
+    for (const a of self.SIGAP_AKUN || []) if (!names.has(a.username) && LEVEL[a.role]) add.push({ updatedAt: 1, ...a, active: true, createdAt: 0, by: 'system', dirty: true });
     await IDB.putMany('users', add);
   },
   async login(u, p) {
@@ -440,10 +448,10 @@ const AUTH = {
     this.me = u; LS.set('session', { u: 'tamu', at: Date.now(), viewAs: null }); return u;
   },
   isGuest() { return !!(this.me && this.me.guest); },
-  async restore() { const s = LS.get('session', null); if (!s) return null; const u = await IDB.get('users', s.u); if (!u || !u.active) return null; this.me = u; return u; },
+  async restore() { const s = LS.get('session', null); if (!s) return null; const u = await IDB.get('users', s.u); if (!u || !u.active || (u.guest && CFG.GUEST_MODE === false)) return null; this.me = u; return u; },
   logout() { this.me = null; LS.set('session', null); },
-  /* peran tampilan: Owner & Admin memakai layar Pengawas */
-  role() { const s = LS.get('session', {}) || {}; return this.isSup() ? s.viewAs || 'pengawas' : (this.me ? this.me.role : null); },
+  /* peran tampilan: Owner & Admin memakai layar Pengawas; hanya Owner boleh melihat sebagai peran lain */
+  role() { const s = LS.get('session', {}) || {}; return this.isSup() ? (this.me.role === 'owner' && s.viewAs) || 'pengawas' : (this.me ? this.me.role : null); },
   setView(r) { const s = LS.get('session', {}) || {}; s.viewAs = r === 'pengawas' ? null : r; LS.set('session', s); },
   level() { return this.me ? LEVEL[this.me.role] || 0 : 0; },
   isSup() { return this.level() >= 2; },
@@ -534,7 +542,7 @@ function gabungTiket(a, b) {
   r.history = [...h.values()].sort((x, y) => x.at - y.at); r._t = t; return r;
 }
 const ENT = {
-  async all() { return (await IDB.all('entries')).filter(e => !e.deleted && !e.sim).sort((a, b) => b.createdAt - a.createdAt); },
+  async all() { return (await IDB.all('entries')).filter(e => !e.deleted && !e.sim).map(jenisBaku).sort((a, b) => b.createdAt - a.createdAt); },
   async save(e, markDirty = true) {
     // catat waktu ubah PER KOLOM; waktu selalu maju walau jam HP salah, jadi perubahan tidak pernah kalah oleh versi lama
     const lama = await IDB.get('entries', e.id), t = Math.max(SYNC.now(), ((lama && lama.updatedAt) || 0) + 1); e._t = { ...((lama && lama._t) || {}), ...(e._t || {}) };
@@ -559,7 +567,7 @@ const ENT = {
 const SYNC = {
   busy: false, lagi: false, timer: null, lama: false, gagal: 0, err: '',
   now() { return Date.now() + (LS.get('geser', 0) || 0); }, // waktu server (jam HP bisa salah)
-  url() { return (LS.get('serverUrl', null) || CFG.SERVER_URL || '').trim(); },
+  url() { let u = LS.get('serverUrl', null); if (u && CFG.SERVER_URL && (CFG.SERVER_LAMA || []).some(x => u.includes(x))) { u = CFG.SERVER_URL; LS.set('serverUrl', u); LS.set('lastPull', 0); LS.set('rev', 0); } return (u || CFG.SERVER_URL || '').trim(); }, // HP yang masih memakai alamat server lama pindah sendiri
   key() { return (LS.get('serverUrl', null) ? LS.get('syncKey', null) || '' : CFG.SYNC_KEY || '').trim(); },
   /* tersambung lewat akun: perangkat hanya tahu alamat server; izin diperiksa server dari akun yang masuk */
   lewatAkun() { return !!this.url() && !this.key(); },
@@ -671,7 +679,7 @@ const SYNC = {
   async akun(L) { if (L && L.length) setTimeout(() => ENT.petaPetugas(), 0); for (const u of L || []) { const cur = await IDB.get('users', u.username); if (!cur || (u.updatedAt || 0) > (cur.updatedAt || 0) || (!cur.hash && u.hash)) await IDB.put('users', { ...u, hash: u.hash || (cur && cur.hash) || '' }); } },
   async pullUsers(ms = 8000) { if (!NET.online() || !this.url() || (this.lewatAkun() && !AUTH.me)) return null; try { const r = await this.call({ action: 'users' }, ms); DBS.set(r.db); await this.akun(r.users); return true; } catch (e) { return false; } },
   /* masuk lewat server: akun dibuat Pengawas di HP lain langsung bisa dipakai di HP ini */
-  async masuk(un, hash, ms = 25000) { const r = await this.call({ action: 'masuk', user: un, auth: hash }, ms); DBS.set(r.db); if (r.user) await IDB.put('users', { ...r.user, hash }); await this.akun((r.users || []).filter(u => u.username !== un)); return r.user; },
+  async masuk(un, hash, ms = 25000) { const r = await this.call({ action: 'masuk', user: un, auth: hash }, ms); DBS.set(r.db); if (r.user) { const b = r.user.bawaan && SEED.find(x => x[0] === un); if (b) r.user.role = b[2]; await IDB.put('users', { ...r.user, hash }); } await this.akun((r.users || []).filter(u => u.username !== un)); return r.user; },
 };
 /* pantau tiap 15 dtk saat aplikasi terlihat, 60 dtk di latar; server versi lama: sinkron penuh tiap 90 dtk */
 setInterval(() => { const t = Date.now(), jeda = SYNC.lama ? 90e3 : document.hidden ? 60e3 : 15e3; if (t - (SYNC._cek || 0) < jeda - 500) return; SYNC._cek = t; if (SYNC.lama) { if (AUTH.me && NET.online() && SYNC.url() && LS.get('autoSync', true)) SYNC.run(true); } else SYNC.cek(); }, 5000);

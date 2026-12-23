@@ -37,7 +37,7 @@ async function simulateHistory(N) {
     const me = AUTH.me; const ulp = LS.get('ulpSel', me.ulp) === 'SEMUA' ? me.ulp : LS.get('ulpSel', me.ulp); const U = ulpBy(ulp);
     let u = CUST.ulps[U.slug]; if (!u) u = await CUST.load(U.slug);
     const users = await IDB.all('users'); const yt = users.find(x => x.role === 'yantek' && x.ulp === U.name) || me; const hm = users.find(x => x.role === 'harmet' && x.ulp === U.name);
-    const notes = [['Display blank', 'kwh tdk nyala sama sekali, layar gelap'], ['Display blank', 'display mati total sejak pagi'], ['Terminal terbakar', 'terminal gosong bau hangus'], ['Terminal terbakar', 'ada percikan api di terminal, kabel meleleh'], ['Relai lemah/rusak', 'listrik byar pet, relay bunyi klik klik'], ['Tombol rusak', 'keypad gk bisa ditekan, token tdk masuk'], ['Display error', 'muncul kode error periksa di layar'], ['Display minus', 'sisa kwh minus padahal sudah isi token'], ['MCB rusak', 'mcb jatuh terus tidak bisa dinaikkan'], ['Kabel/Jaringan putus', 'kabel sr putus kena dahan pohon'], ['Akses lokasi terkendala', 'pagar terkunci rumah kosong'], ['Tidak ada gangguan/Normal', 'setelah dicek meter normal berfungsi']];
+    const notes = [['Display blank', 'kwh tdk nyala sama sekali, layar gelap'], ['Display blank', 'display mati total sejak pagi'], ['Terminal kWh terbakar', 'terminal gosong bau hangus'], ['Terminal kWh terbakar', 'ada percikan api di terminal, kabel meleleh'], ['Relai lemah/rusak', 'listrik byar pet, relay bunyi klik klik'], ['Tombol rusak', 'keypad gk bisa ditekan, token tdk masuk'], ['Display error', 'muncul kode error periksa di layar'], ['Display minus', 'sisa kwh minus padahal sudah isi token'], ['MCB rusak', 'mcb jatuh terus tidak bisa dinaikkan'], ['Kabel/Jaringan putus', 'kabel sr putus kena dahan pohon'], ['Akses lokasi terkendala', 'pagar terkunci rumah kosong'], ['Tidak ada gangguan/Normal', 'setelah dicek meter normal berfungsi']];
     // gardu "rawan" agar hotspot terlihat
     const hotG = u.C.gardu[Math.floor(Math.random() * u.n)];
     for (let i = 0; i < N; i++) {
@@ -65,7 +65,7 @@ async function simulate5() {
     const yt = users.find(x => x.role === 'yantek' && x.ulp === U.name) || me; const hm = users.find(x => x.role === 'harmet' && x.ulp === U.name);
     const scen = [
       ['Display blank', 'Display kWh meter blank, tidak menyala sama sekali', 'Bertemu pelanggan', null],
-      ['Terminal terbakar', 'Terminal kWh meter tampak gosong dan bau hangus', 'Bertemu pelanggan', ST.TUGAS],
+      ['Terminal kWh terbakar', 'Terminal kWh meter tampak gosong dan bau hangus', 'Bertemu pelanggan', ST.TUGAS],
       ['Relai lemah/rusak', 'Relai sering trip, listrik putus sambung saat beban', 'Bertemu pelanggan', ST.PROSES],
       ['Tombol rusak', 'Tombol keypad tidak bisa ditekan, token tidak bisa diinput', 'Bertemu pelanggan', ST.SELESAI],
       ['Display error', 'Muncul kode error periksa pada layar meter', 'Rumah kosong / tidak ada orang', null]
