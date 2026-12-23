@@ -25,7 +25,7 @@ html[data-theme=light] .infobox{background:#e0f2fe;color:#0c4a6e;border-color:#3
 html[data-theme=light] .opt.sel{color:#0e7490}html[data-theme=light] .toast{background:#fff;color:#0b1730}html[data-theme=light] .mdl{background:rgba(15,23,42,.45)}
 html[data-theme=light] .err{color:#b91c1c}html[data-theme=light] .b-baru{background:#fef3c7;color:#92400e}html[data-theme=light] .b-tugas{background:#ede9fe;color:#5b21b6}
 html[data-theme=light] .b-proses{background:#e0f2fe;color:#075985}html[data-theme=light] .b-selesai,html[data-theme=light] .b-sync{background:#dcfce7;color:#166534}
-html[data-theme=light] .b-pend{background:#fee2e2;color:#991b1b}html[data-theme=light] .b-tutup{background:#f1f5f9;color:#334155}html[data-theme=light] .b-sim{background:#e0e7ff;color:#3730a3}
+html[data-theme=light] .b-pend{background:#fee2e2;color:#991b1b}html[data-theme=light] .b-tutup{background:#f1f5f9;color:#334155}
 html[data-theme=light] .tag{background:#e2e8f0;color:#334155}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%}
@@ -89,7 +89,7 @@ select.in{appearance:none;background-image:linear-gradient(45deg,transparent 50%
    <div style="position:relative"><input class="in" id="lgPass" name="password" type="password" autocomplete="current-password" required><button type="button" class="btn ghost sm" id="lgEye" style="position:absolute;right:4px;top:5px" aria-label="Tampilkan kata sandi">Lihat</button></div>
    <div class="err" id="lgErr"></div>
    <button class="btn pri blk" id="lgBtn" type="submit">Masuk</button>
-   <div class="demo" aria-label="Isi cepat akun contoh"><span class="muted small" style="width:100%">Isi cepat akun contoh:</span><button type="button" data-demo="yantekmedantimur" data-pw="yantekmedantimur@123">Yantek</button><button type="button" data-demo="harmetmedantimur" data-pw="harmetmedantimur@123">Harmet</button><button type="button" data-demo="plnmedantimur" data-pw="plntimur@123">Pengawas</button></div>
+   <div class="isicepat" aria-label="Isi cepat"><span class="muted small" style="width:100%">Isi cepat:</span><button type="button" data-isi-akun="yantekmedantimur" data-pw="yantekmedantimur@123">Yantek</button><button type="button" data-isi-akun="harmetmedantimur" data-pw="harmetmedantimur@123">Harmet</button><button type="button" data-isi-akun="plnmedantimur" data-pw="plntimur@123">Pengawas</button></div>
    <div class="or">atau</div>
    <button class="btn blk" id="lgGuest" type="button">Masuk sebagai Tamu — tanpa akun</button>
    <p class="muted small" style="margin:14px 0 0" id="lgInfo"></p>
@@ -159,7 +159,6 @@ main{max-width:1240px;margin:0 auto;padding:14px 14px calc(96px + env(safe-area-
 .b-tutup{background:#1f2937;color:#cbd5e1;border-color:#374151}
 .b-pend{background:#3a0d12;color:#fca5a5;border-color:#7f1d1d}
 .b-sync{background:#052e16;color:#86efac;border-color:#166534}
-.b-sim{background:#312e81;color:#c7d2fe;border-color:#4338ca}
 .list{display:grid;gap:10px}
 .it{display:flex;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:10px;cursor:pointer;align-items:flex-start}
 .it:hover{border-color:var(--acc)}
@@ -236,8 +235,8 @@ table.t th{color:var(--mute);font-weight:600;font-size:13px}
 .maplg i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:middle}
 .ulprow{background:var(--field);border:1px solid var(--line);border-radius:12px;padding:10px}
 ol.guide,ul.guide{margin:8px 0 0;padding-left:20px;line-height:1.6}
-.demo{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
-.demo button{font-size:12px;border:1px solid var(--line);background:var(--field);color:var(--mute);border-radius:999px;padding:4px 10px;cursor:pointer}
+.isicepat{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.isicepat button{font-size:12px;border:1px solid var(--line);background:var(--field);color:var(--mute);border-radius:999px;padding:4px 10px;cursor:pointer}
 .or{display:flex;align-items:center;gap:10px;color:var(--mute);font-size:13px;margin:14px 0}.or::before,.or::after{content:"";flex:1;border-top:1px solid var(--line)}
 .lgfoot{display:flex;justify-content:center;gap:14px;flex-wrap:wrap;margin-top:14px;font-size:13px}
 .ibtn{background:none;border:1px solid var(--line);color:var(--ink);border-radius:10px;width:38px;height:38px;display:grid;place-items:center;cursor:pointer;flex:none}

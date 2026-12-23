@@ -1,6 +1,6 @@
 # SIGAP-GM — Sistem Informasi Gangguan & Penanganan Meter
 
-**v2.5.0 · Open source (MIT) · Web + Android · Offline-first · Tanpa akun Google / Gmail**
+**v2.5.1 · Open source (MIT) · Web + Android · Offline-first · Tanpa akun Google / Gmail**
 
 Aplikasi lapangan untuk mencatat gangguan kWh meter, verifikasi Pengawas, penugasan ke Petugas Harmet, dan pemantauan penyelesaian — lengkap dengan GPS, foto ber-cap waktu, peta sebaran, dan ekspor Excel dengan foto di dalam sel.
 
@@ -8,8 +8,8 @@ Aplikasi lapangan untuk mencatat gangguan kWh meter, verifikasi Pengawas, penuga
 |---|---|
 | Aplikasi web | https://reinhadhutabarat27-jpg.github.io/sigap-gm/ |
 | Halaman unduhan | https://reinhadhutabarat27-jpg.github.io/sigap-gm/download/ |
-| APK Android | https://reinhadhutabarat27-jpg.github.io/sigap-gm/download/SIGAP-GM-v2.5.0.apk |
-| Windows (offline) | https://reinhadhutabarat27-jpg.github.io/sigap-gm/download/SIGAP-GM-v2.5.0-Windows.zip — ekstrak, klik dua kali `Jalankan SIGAP-GM.bat` |
+| APK Android | https://reinhadhutabarat27-jpg.github.io/sigap-gm/download/SIGAP-GM-v2.5.1.apk |
+| Windows (offline) | https://reinhadhutabarat27-jpg.github.io/sigap-gm/download/SIGAP-GM-v2.5.1-Windows.zip — ekstrak, klik dua kali `Jalankan SIGAP-GM.bat` |
 | Video database pelanggan | https://reinhadhutabarat27-jpg.github.io/sigap-gm/download/video-database.mp4 |
 | Video panduan | `docs/video/panduan-sigap-gm.mp4` (Full HD 1920×1080, peragaan APK Android + aplikasi web, narasi suara Bahasa Indonesia, ±3,5 menit) |
 
@@ -24,7 +24,7 @@ Akun petugas bawaan (segera ganti kata sandi lewat **Akun → Ganti Kata Sandi**
 | Harmet | harmetmedantimur / harmetbelawan / harmethelvetia / harmetlabuhan / harmetdenai | (nama pengguna)@123 |
 | Pengawas | plnmedantimur | plntimur@123 |
 | Pengawas | plnbelawan / plnhelvetia / plnlabuhan / plndenai | (nama pengguna)@123 |
-| Demo semua peran | petugasmedantimur | plntimur@123 |
+| Petugas survey (semua peran) | petugasmedantimur | plntimur@123 |
 
 > Kata sandi akun bawaan tercantum di kode sumber publik. Untuk pemakaian sungguhan, ganti semua kata sandi dan aktifkan server sinkron dengan `SYNC_KEY` baru.
 
@@ -33,7 +33,8 @@ Akun petugas bawaan (segera ganti kata sandi lewat **Akun → Ganti Kata Sandi**
 2. **Pengawas** — verifikasi → tugaskan ke Harmet (atau tutup bila normal) → dasbor, peta, Excel.
 3. **Harmet** — tiket → navigasi Maps → GPS verifikasi → status & tindakan → foto after & BA → simpan.
 
-## Yang baru di v2.5.0
+## Yang baru di v2.5.1
+- **v2.5.1**: data pelanggan tiruan dihapus, database asli diunduh dari server; pembuat data, GPS, dan foto tiruan dihapus dari aplikasi; alat uji pengembang ada di `tests/alat_uji.js`.
 - **Peran Owner dan Admin UP3**: Owner mengelola seluruh akun; Admin mengelola Yantek, Harmet, dan Pengawas; keduanya memantau semua ULP (kartu *Pantauan Semua Unit*).
 - Akun Owner/Admin **tidak ada di kode publik**. Tambahkan di build internal pada `data/index.js`: `self.SIGAP_AKUN=[{username,nama,role:'owner',ulp:'MEDAN TIMUR',hash}]` dengan `hash = sha256('sigapgm:' + username + ':' + kata_sandi)`. Setelah perangkat itu tersambung, akun tersebar lewat server pribadi.
 - **Data pelanggan lengkap di form Entri** (tarif, daya, layanan, nama, alamat, desa/kelurahan, kecamatan, kabupaten/kota, merek, tahun, gardu): otomatis dari database, manual bila di luar database.
@@ -75,7 +76,7 @@ Hasil: `private/dil/data/*.js` (untuk build internal: `WWW=<salinan docs dengan 
 - Semua perhitungan berjalan **di perangkat** (offline), tanpa layanan AI/cloud luar.
 
 ## v2.0.0
-- Mode Tamu (tanpa akun apa pun) dan isi cepat akun contoh di layar masuk.
+- Mode Tamu (tanpa akun apa pun) dan isi cepat akun di layar masuk.
 - Peta sebaran gangguan (Leaflet + OpenStreetMap), filter periode dasbor, tema terang/gelap.
 - Impor database DIL dari **Excel (.xlsx) / CSV / paket SIGAP (.js)** — diproses di perangkat, tidak diunggah.
 - Cadangkan & pulihkan data (file .json) untuk pindah perangkat tanpa server.
@@ -87,7 +88,7 @@ Hasil: `private/dil/data/*.js` (untuk build internal: `WWW=<salinan docs dengan 
 ## Struktur
 ```
 docs/       aplikasi web (PWA) — dilayani GitHub Pages (main /docs)
-  data/     paket pelanggan DEMO (fiktif); DIL asli diimpor di perangkat
+  data/     kosong di versi publik; database asli diunduh dari server atau diimpor (DIL)
   lib/      Chart.js, ExcelJS, fflate, Leaflet (tanpa CDN)
   video/    video panduan
   download/ halaman unduhan + APK
@@ -95,7 +96,7 @@ windows/    peluncur Windows offline (Jalankan SIGAP-GM.bat + sigap-server.ps1)
 android/    pembungkus WebView Android (MainActivity.java) + skrip build tanpa Gradle
 server/     Code.gs — server sinkron opsional Google Sheets + Drive
 docs/analytics.js  mesin statistik + NLP (tanpa dependensi)
-tools/      make_demo_data.py — pembuat data demo
+tests/      data uji fiktif, alat uji, uji server
 ```
 
 ## Meng-online-kan (gratis, tanpa server)

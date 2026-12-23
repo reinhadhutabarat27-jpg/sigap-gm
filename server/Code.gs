@@ -46,7 +46,7 @@ function doPost(e) {
 
 /* ---------- penyimpanan ---------- */
 var HEAD = {
-  TIKET: ['id', '_srv', 'updatedAt', 'noTiket', 'ulp', 'waktuEntri', 'petugasYantek', 'idpel', 'nokwh', 'nama', 'alamat', 'tarifDaya', 'hp', 'noGangguan', 'statusKunjungan', 'jenis', 'catatanYantek', 'lat', 'lon', 'akurasi', 'linkMaps', 'petugasHarmet', 'status', 'waktuSelesai', 'catatanHarmet', 'hapus', 'contoh', 'json'],
+  TIKET: ['id', '_srv', 'updatedAt', 'noTiket', 'ulp', 'waktuEntri', 'petugasYantek', 'idpel', 'nokwh', 'nama', 'alamat', 'tarifDaya', 'hp', 'noGangguan', 'statusKunjungan', 'jenis', 'catatanYantek', 'lat', 'lon', 'akurasi', 'linkMaps', 'petugasHarmet', 'status', 'waktuSelesai', 'catatanHarmet', 'hapus', 'percobaan', 'json'],
   USERS: ['id', '_srv', 'updatedAt', 'username', 'nama', 'role', 'ulp', 'aktif', 'json'],
   MANUAL: ['id', '_srv', 'updatedAt', 'idpel', 'nokwh', 'nama', 'alamat', 'ulp', 'json'],
   KOORDINAT: ['id', '_srv', 'updatedAt', 'idpel', 'lat', 'lon', 'akurasi', 'oleh', 'json'],

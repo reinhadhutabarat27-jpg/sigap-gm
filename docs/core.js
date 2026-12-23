@@ -107,7 +107,7 @@ const ST = { BARU: 'Menunggu Verifikasi', TUGAS: 'Ditugaskan', PROSES: 'Dalam Pe
 const ST_CLS = { [ST.BARU]: 'b-baru', [ST.TUGAS]: 'b-tugas', [ST.PROSES]: 'b-proses', [ST.SELESAI]: 'b-selesai', [ST.TUTUP]: 'b-tutup' };
 const ROLE_NAME = { yantek: 'Petugas Yantek', harmet: 'Petugas Harmet', pengawas: 'Pengawas', admin: 'Admin UP3', owner: 'Owner Aplikasi' };
 /* tiket lama masih menyimpan istilah lama pada catatannya; samakan saat ditampilkan */
-const rapi = t => String(t || '').replace(/^SIM\//, 'CTH/').replace(/simulasi/gi, m => m === 'SIMULASI' ? 'CONTOH' : m[0] === 'S' ? 'Contoh' : 'contoh');
+const rapi = t => String(t || '').replace(/simulasi/gi, m => m === 'SIMULASI' ? 'PERCOBAAN' : m[0] === 'S' ? 'Percobaan' : 'percobaan');
 const LEVEL = { yantek: 1, harmet: 1, pengawas: 2, admin: 3, owner: 4 };
 
 /* NLP: klasifikasi jenis gangguan dari catatan (kata kunci berbobot + softmax) */
@@ -146,13 +146,15 @@ const CUST = {
     return new TextDecoder().decode(fflate.gunzipSync(bytes));
   },
   loadScript(src) { return new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = () => res(); s.onerror = () => rej(new Error('Gagal memuat ' + src)); document.head.appendChild(s); }); },
+  bawaan(slug) { return ((self.SIGAP_INDEX || {}).ulp || []).find(x => x.slug === slug && x.n) || null; }, // paket yang ikut terpasang bersama aplikasi (edisi internal)
   async load(slug, onp, lokal) { // lokal: jangan menunggu unduhan dari server (saat aplikasi dibuka)
     if (this.ulps[slug]) return this.ulps[slug];
     self.SIGAP_DATA = self.SIGAP_DATA || {};
     onp && onp(5, 'Membaca data ' + slug);
     let txt;
     let imp = await IDB.kv('pack:' + slug);
-    if (!lokal && !imp && (self.SIGAP_INDEX || {}).demo && DBS.perlu(slug, null)) { try { await DBS.ambil(slug, (v, t) => onp && onp(v * .35, t)); imp = await IDB.kv('pack:' + slug); } catch (e) { console.warn(e); } }
+    if (!lokal && !imp && !this.bawaan(slug) && DBS.perlu(slug, null)) { await DBS.ambil(slug, (v, t) => onp && onp(v * .35, t)); imp = await IDB.kv('pack:' + slug); }
+    if (!(imp && imp.bytes) && !this.bawaan(slug)) throw new Error(`Database ULP ${titleCase(ulpBy(slug).name)} belum ada di perangkat ini. ` + (SYNC.url() ? 'Tunggu Pengawas mengirim database, atau impor DIL.' : 'Sambungkan ke server atau impor DIL.'));
     if (imp && imp.bytes) { onp && onp(40, 'Membuka data impor'); txt = await this.gunzip(imp.bytes); }
     else {
       if (!self.SIGAP_DATA[slug]) await this.loadScript('data/' + slug + '.js');
@@ -193,8 +195,13 @@ const CUST = {
   /* indeks efektif: paket bawaan, ditimpa paket hasil impor (tersimpan di IndexedDB) */
   async index() {
     const base = self.SIGAP_INDEX || { ulp: [], total: 0 }; const imp = (await IDB.kv('packIndex')) || {};
-    const ulp = ULPS.map(U => { const b = base.ulp.find(x => x.slug === U.slug) || { ulp: U.name, slug: U.slug, n: 0, bytes: 0 }; return imp[U.slug] ? { ...b, ...imp[U.slug], imported: true } : { ...b, demo: !!base.demo }; });
-    return { source: base.source, demo: !!base.demo, ulp, total: ulp.reduce((a, u) => a + (u.n || 0), 0) };
+    const srv = SYNC.url() ? DBS.srv() : {};
+    const ulp = ULPS.map(U => {
+      const b = this.bawaan(U.slug), s = srv[U.slug], x = { ulp: U.name, slug: U.slug, n: 0, bytes: 0, ...(b || {}) };
+      if (imp[U.slug]) return { ...x, ...imp[U.slug], imported: true, ada: true };
+      return b ? { ...x, ada: true } : s ? { ...x, n: s.n, bytes: s.bytes, diServer: true } : x;
+    });
+    return { source: base.source, ulp, total: ulp.reduce((a, u) => a + (u.ada ? u.n : 0), 0) };
   },
   /* Bangun paket dari baris objek {idpel,nokwh,nama,alamat,merek,tahun,tarif,daya,kab,kec,kel,gardu,jenis} */
   async importRows(slug, rows, source) {
@@ -333,7 +340,7 @@ const DBS = {
   perlu(slug, imp) {
     const s = this.srv()[slug]; if (!s || !SYNC.url() || !NET.online()) return false;
     if (imp) return imp.srv !== s.ver && (!!imp.srv || (imp.at || 0) < s.at);
-    const b = self.SIGAP_INDEX || {}; return !!b.demo || String(b.tanggal || '') < String(s.tanggal || '');
+    const b = self.SIGAP_INDEX || {}; return !CUST.bawaan(slug) || String(b.tanggal || '') < String(s.tanggal || '');
   },
   async ambil(slug, onp) {
     const s = this.srv()[slug]; if (!s) throw new Error('Database ULP ini belum ada di server.');
@@ -362,13 +369,13 @@ const DBS = {
       const want = new Set([ulpBy(AUTH.me.ulp).slug, ...CUST.loaded()]);
       for (const slug of want) {
         const pi = (await IDB.kv('packIndex')) || {}; if (!this.perlu(slug, pi[slug])) continue;
-        try { const n = await this.ambil(slug); delete CUST.ulps[slug]; await CUST.load(slug); UI.toast(`Database pelanggan ${titleCase(ulpBy(slug).name)} diperbarui: ${fmtN(n)} pelanggan`, 'ok'); if (['dash', 'pelanggan'].includes(UI.view) && !$('.mdl')) UI.rerender(); } catch (e) { console.warn(e); }
+        try { const n = await this.ambil(slug); delete CUST.ulps[slug]; await CUST.load(slug); UI.toast(`Database pelanggan ${titleCase(ulpBy(slug).name)} diperbarui: ${fmtN(n)} pelanggan`, 'ok'); LS.set('dbUlps', CUST.loaded()); if (['dash', 'pelanggan'].includes(UI.view) && !$('.mdl')) UI.rerender(); else infoDb(); } catch (e) { console.warn(e); }
       }
     })().finally(() => { this.jalan = null; });
   },
   async kirim(slug, onp) {
     let p = await IDB.kv('pack:' + slug), b = p && p.bytes;
-    if (!b) { if ((self.SIGAP_INDEX || {}).demo !== false && (self.SIGAP_INDEX || {}).demo) throw new Error('Data demo tidak dikirim. Impor DIL dulu.'); self.SIGAP_DATA = self.SIGAP_DATA || {}; await CUST.loadScript('data/' + slug + '.js'); b = CUST.b64ToBytes(self.SIGAP_DATA[slug]); delete self.SIGAP_DATA[slug]; }
+    if (!b) { if (!CUST.bawaan(slug)) throw new Error('Database belum ada di perangkat ini. Impor DIL dulu.'); self.SIGAP_DATA = self.SIGAP_DATA || {}; await CUST.loadScript('data/' + slug + '.js'); b = CUST.b64ToBytes(self.SIGAP_DATA[slug]); delete self.SIGAP_DATA[slug]; }
     const t = await CUST.gunzip(b), head = JSON.parse(t.slice(0, t.indexOf('\n'))), ver = uid(), np = Math.ceil(b.length / this.BAGIAN);
     for (let i = 0; i < np; i++) {
       const u = b.subarray(i * this.BAGIAN, (i + 1) * this.BAGIAN); let bin = ''; for (let j = 0; j < u.length; j += 32768) bin += String.fromCharCode.apply(null, u.subarray(j, j + 32768));
@@ -401,13 +408,15 @@ SEED.push(['plnbelawan', 'plnbelawan@123', 'pengawas', 'BELAWAN', 'Pengawas Bela
 SEED.push(['plnhelvetia', 'plnhelvetia@123', 'pengawas', 'HELVETIA', 'Pengawas Helvetia']);
 SEED.push(['plnlabuhan', 'plnlabuhan@123', 'pengawas', 'LABUHAN', 'Pengawas Labuhan']);
 SEED.push(['plndenai', 'plndenai@123', 'pengawas', 'DENAI', 'Pengawas Denai']);
-SEED.push(['petugasmedantimur', 'plntimur@123', 'pengawas', 'MEDAN TIMUR', 'Petugas Survey Medan Timur (Demo All Role)']);
+SEED.push(['petugasmedantimur', 'plntimur@123', 'pengawas', 'MEDAN TIMUR', 'Petugas Survey Medan Timur']);
 function titleCase(s) { return String(s).toLowerCase().replace(/\b\w/g, c => c.toUpperCase()); }
 
 const AUTH = {
   me: null,
   async seed() {
-    const have = await IDB.all('users'); const names = new Set(have.map(u => u.username));
+    const have = await IDB.all('users');
+    for (const u of have) if (/ \((Demo All Role|Mode Demo)\)$/.test(u.nama || '')) { u.nama = u.nama.replace(/ \([^)]*\)$/, ''); await IDB.put('users', u); } // nama bawaan versi lama
+    const names = new Set(have.map(u => u.username));
     const add = [];
     for (const [username, pw, role, ulp, nama] of SEED) if (!names.has(username)) add.push({ username, nama, role, ulp, active: true, hash: await passHash(username, pw), createdAt: 0, updatedAt: 0, by: 'system' });
     /* akun utama (Owner/Admin) hanya ada di paket internal: self.SIGAP_AKUN = [{username,nama,role,ulp,hash}]. updatedAt 1 = kalah dari perubahan apa pun di server */
@@ -427,7 +436,7 @@ const AUTH = {
   },
   async guest() {
     let u = await IDB.get('users', 'tamu');
-    if (!u) { u = { username: 'tamu', nama: 'Tamu (Mode Demo)', role: 'pengawas', ulp: 'MEDAN TIMUR', active: true, guest: true, hash: '-', createdAt: 0, updatedAt: 0, by: 'system' }; await IDB.put('users', u); }
+    if (!u) { u = { username: 'tamu', nama: 'Tamu', role: 'pengawas', ulp: 'MEDAN TIMUR', active: true, guest: true, hash: '-', createdAt: 0, updatedAt: 0, by: 'system' }; await IDB.put('users', u); }
     this.me = u; LS.set('session', { u: 'tamu', at: Date.now(), viewAs: null }); return u;
   },
   isGuest() { return !!(this.me && this.me.guest); },
@@ -447,7 +456,7 @@ const AUTH = {
 
 /* ---------- GPS ---------- */
 const GPS = {
-  last: LS.get('lastFix', null),
+  last: (g => g && g.sim ? null : g)(LS.get('lastFix', null)),
   get(onp, maxMs = 15000) {
     return new Promise((res, rej) => {
       if (!navigator.geolocation) return rej(new Error('GPS tidak tersedia di perangkat/browser ini. Aktifkan Lokasi atau pakai perangkat lain.'));
@@ -463,12 +472,6 @@ const GPS = {
         }, e => { if (!best) { clearTimeout(to); if (wid != null) navigator.geolocation.clearWatch(wid); rej(new Error(e.code === 1 ? 'Izin lokasi ditolak. Aktifkan izin Lokasi untuk aplikasi/browser ini.' : 'GPS gagal: ' + e.message)); } }, { enableHighAccuracy: true, maximumAge: 0, timeout: maxMs });
       } catch (e) { rej(e); }
     });
-  },
-  sim(base) {
-    const b = base || [3.6085, 98.6935];
-    const r = 0.00025 + Math.random() * 0.0006, a = Math.random() * Math.PI * 2;
-    const f = { lat: +(b[0] + Math.sin(a) * r).toFixed(7), lon: +(b[1] + Math.cos(a) * r).toFixed(7), acc: Math.round((3 + Math.random() * 6) * 10) / 10, at: Date.now(), sim: true };
-    this.last = f; LS.set('lastFix', f); return f;
   }
 };
 
@@ -490,43 +493,21 @@ const PHOTO = {
     }
     return c.toDataURL('image/jpeg', q);
   },
-  sample(kind, label) {
-    const c = document.createElement('canvas'); c.width = 960; c.height = 720; const x = c.getContext('2d');
-    const g = x.createLinearGradient(0, 0, 0, 720); g.addColorStop(0, '#cbd5e1'); g.addColorStop(1, '#94a3b8'); x.fillStyle = g; x.fillRect(0, 0, 960, 720);
-    x.fillStyle = '#e2e8f0'; x.fillRect(0, 520, 960, 200);
-    // kotak meter
-    x.fillStyle = '#f8fafc'; x.strokeStyle = '#334155'; x.lineWidth = 6; rr(x, 300, 110, 360, 460, 24); x.fill(); x.stroke();
-    x.fillStyle = '#0f172a'; rr(x, 340, 160, 280, 110, 10); x.fill();
-    const bad = kind === 'before';
-    x.fillStyle = bad ? '#111827' : '#22c55e'; x.font = 'bold 56px monospace'; x.textAlign = 'center';
-    x.fillText(bad ? (label || 'E-07') : '0123,45', 480, 238);
-    x.fillStyle = '#334155'; for (let r = 0; r < 4; r++) for (let k = 0; k < 3; k++) { rr(x, 360 + k * 85, 300 + r * 55, 70, 42, 8); x.fill(); }
-    x.fillStyle = '#ef4444'; x.beginPath(); x.arc(600, 135, 10, 0, 7); x.fill();
-    if (bad) { x.strokeStyle = 'rgba(220,38,38,.9)'; x.lineWidth = 10; x.beginPath(); x.ellipse(480, 215, 190, 90, 0, 0, 7); x.stroke(); }
-    if (kind === 'ba' || kind === 'bah') {
-      x.fillStyle = '#fff'; x.fillRect(80, 60, 800, 600); x.fillStyle = '#0f172a'; x.textAlign = 'left'; x.font = 'bold 34px Arial';
-      x.fillText(kind === 'ba' ? 'BERITA ACARA GANGGUAN METER' : 'BERITA ACARA PEMELIHARAAN', 120, 130);
-      x.font = '24px Arial'; ['Nomor : ............', 'IDPEL : ............', 'Nama  : ............', 'Temuan / Tindakan : ............', '', 'Petugas                    Pelanggan', '', '(............)            (............)'].forEach((t, i) => x.fillText(t, 120, 200 + i * 52));
-    }
-    x.textAlign = 'center'; x.fillStyle = 'rgba(124,58,237,.85)'; x.fillRect(0, 0, 960, 54); x.fillStyle = '#fff'; x.font = 'bold 28px Arial'; x.fillText('FOTO CONTOH', 480, 37);
-    return c;
-    function rr(x, a, b, w, h, r) { x.beginPath(); x.moveTo(a + r, b); x.arcTo(a + w, b, a + w, b + h, r); x.arcTo(a + w, b + h, a, b + h, r); x.arcTo(a, b + h, a, b, r); x.arcTo(a, b, a + w, b, r); x.closePath(); }
-  },
   async save(entryId, kind, data) { const p = { id: uid(), entryId, kind, data, size: Math.round(data.length * .75), driveId: null, uploaded: false, at: Date.now() }; await IDB.put('photos', p); if (LS.get('fotoQ', null)) LS.set('fotoQ', [...LS.get('fotoQ', []), p.id]); return p.id; },
   async antre() { let q = LS.get('fotoQ', null); if (!q) { q = (await IDB.all('photos')).filter(p => !p.uploaded && p.data).map(p => p.id); LS.set('fotoQ', q); } return q; },
   /* foto lama memuat cap "SIMULASI" di gambarnya: diganti saat ditampilkan/diekspor, file asli tidak diubah */
   async bersih(d, p) {
     try {
-      const e = p.entryId ? await IDB.get('entries', p.entryId) : null, h = /^(after|bah)$/.test(p.kind || ''); if (!e || (h ? e.h_cap : e.cap)) return d;
+      const e = p.entryId ? await IDB.get('entries', p.entryId) : null, h = /^(after|bah)$/.test(p.kind || ''); if (!e) return d;
       const im = await this.img(d), w = im.naturalWidth, t = im.naturalHeight, c = document.createElement('canvas'); c.width = w; c.height = t;
       const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0); const px = (a, b, k = 1, l = 1) => x.getImageData(a, b, k, l).data; let ubah = false;
-      const u = px(12, 12); if (w === 960 && t === 720 && Math.abs(u[0] - 136) < 25 && Math.abs(u[1] - 81) < 25 && u[2] > 205) { x.fillStyle = 'rgb(136,81,232)'; x.fillRect(0, 0, 960, 54); x.fillStyle = '#fff'; x.textAlign = 'center'; x.font = 'bold 28px Arial'; x.fillText('FOTO CONTOH', 480, 37); x.textAlign = 'left'; ubah = true; }
+      const u = px(12, 12); if (w === 960 && t === 720 && Math.abs(u[0] - 136) < 25 && Math.abs(u[1] - 81) < 25 && u[2] > 205) { x.fillStyle = 'rgb(136,81,232)'; x.fillRect(0, 0, 960, 54); x.fillStyle = '#fff'; x.textAlign = 'center'; x.font = 'bold 28px Arial'; x.fillText('BUKAN FOTO LAPANGAN', 480, 37); x.textAlign = 'left'; ubah = true; }
       if (h ? e.h_gpsSim : e.gpsSim) {
         const fs = Math.max(13, Math.round(w / 48)), lh = fs * 1.35, kol = px(1, 0, 1, t); let y = t - 1; while (y > 0 && kol[y * 4] > 180 && kol[y * 4 + 1] > 140 && kol[y * 4 + 2] < 120) y--;
         const bh = t - 1 - y; if (bh > lh * 2) {
           const dasar = Math.round(t - bh + fs * .4 + lh * 1.8), y0 = Math.round(dasar - fs * .72), th = Math.round(fs * .7), D = px(0, y0, w, th), ada = q => { for (let r = 0; r < th; r++) { const o = (r * w + q) * 4; if (D[o] > 165 && D[o + 1] > 165 && D[o + 2] > 165) return true; } return false; };
           let a = w - 1; while (a > 0 && !ada(a)) a--; let b = a, k = 0; while (b > 0 && k < Math.round(fs * .25)) { b--; k = ada(b) ? 0 : k + 1; }
-          if (a - b > fs * 4 && a - b < fs * 8) { const g = px(Math.min(w - 1, a + Math.round(fs * .8)), dasar - Math.round(fs * .3)); x.fillStyle = `rgb(${g[0]},${g[1]},${g[2]})`; x.fillRect(b + 1, Math.round(dasar - fs), a - b + 3, Math.round(fs * 1.3)); x.fillStyle = '#fff'; x.font = `600 ${fs}px "Segoe UI",Roboto,Arial,sans-serif`; x.fillText('(CONTOH)', b + k, dasar); ubah = true; }
+          if (a - b > fs * 4 && a - b < fs * 8) { const g = px(Math.min(w - 1, a + Math.round(fs * .8)), dasar - Math.round(fs * .3)); x.fillStyle = `rgb(${g[0]},${g[1]},${g[2]})`; x.fillRect(b + 1, Math.round(dasar - fs), a - b + 3, Math.round(fs * 1.3)); x.fillStyle = '#fff'; x.font = `600 ${fs}px "Segoe UI",Roboto,Arial,sans-serif`; x.fillText('(TANPA GPS)', b + k, dasar); ubah = true; }
         }
       }
       return ubah ? c.toDataURL('image/jpeg', .8) : d;
@@ -553,7 +534,7 @@ function gabungTiket(a, b) {
   r.history = [...h.values()].sort((x, y) => x.at - y.at); r._t = t; return r;
 }
 const ENT = {
-  async all() { return (await IDB.all('entries')).filter(e => !e.deleted).sort((a, b) => b.createdAt - a.createdAt); },
+  async all() { return (await IDB.all('entries')).filter(e => !e.deleted && !e.sim).sort((a, b) => b.createdAt - a.createdAt); },
   async save(e, markDirty = true) {
     // catat waktu ubah PER KOLOM; waktu selalu maju walau jam HP salah, jadi perubahan tidak pernah kalah oleh versi lama
     const lama = await IDB.get('entries', e.id), t = Math.max(SYNC.now(), ((lama && lama.updatedAt) || 0) + 1); e._t = { ...((lama && lama._t) || {}), ...(e._t || {}) };
@@ -575,8 +556,8 @@ const ENT = {
 const SYNC = {
   busy: false, lagi: false, timer: null, lama: false, gagal: 0, err: '',
   now() { return Date.now() + (LS.get('geser', 0) || 0); }, // waktu server (jam HP bisa salah)
-  url() { return (LS.get('serverUrl', null) ?? CFG.SERVER_URL ?? '').trim(); },
-  key() { return (LS.get('syncKey', null) ?? CFG.SYNC_KEY ?? '').trim(); },
+  url() { return (LS.get('serverUrl', null) || CFG.SERVER_URL || '').trim(); },
+  key() { return (LS.get('serverUrl', null) && LS.get('syncKey', null) || CFG.SYNC_KEY || '').trim(); },
   // Kode pengaturan: satu teks/tautan berisi URL server + kunci, agar perangkat lain cukup tempel/klik
   code() { const j = JSON.stringify({ u: this.url(), k: this.key() }); return 'SIGAP1.' + btoa(unescape(encodeURIComponent(j))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); },
   link() { return (CFG.WEB_URL || location.href.split('#')[0]) + '#sync=' + this.code(); },
@@ -585,8 +566,12 @@ const SYNC = {
     let b = m[1].replace(/-/g, '+').replace(/_/g, '/'); while (b.length % 4) b += '=';
     let o; try { o = JSON.parse(decodeURIComponent(escape(atob(b)))); } catch (x) { throw new Error('Kode pengaturan rusak/terpotong — salin ulang seluruhnya'); }
     if (!o || !/^https:\/\/script\.google(usercontent)?\.com\//.test(o.u || '') || !o.k) throw new Error('Kode pengaturan tidak valid');
-    LS.set('serverUrl', o.u.trim()); LS.set('syncKey', String(o.k).trim()); LS.set('autoSync', true); LS.set('lastPull', 0); LS.set('rev', 0); LS.set('dbSrv', {}); this.lama = false; return o;
+    LS.set('serverUrl', o.u.trim()); LS.set('syncKey', String(o.k).trim()); LS.set('autoSync', true); LS.set('lastPull', 0); LS.set('rev', 0); LS.set('dbSrv', {}); this.lama = false; this.simpanSambungan(); return o;
   },
+  /* sambungan permanen: salinan kedua di IndexedDB + minta peramban tidak menghapus penyimpanan aplikasi */
+  simpanSambungan() { const u = LS.get('serverUrl', ''); if (u) IDB.kv('sambungan', { u, k: LS.get('syncKey', '') }).catch(() => { }); try { navigator.storage && navigator.storage.persist && navigator.storage.persist().catch(() => { }); } catch (e) { } },
+  async pulihkanSambungan() { if (LS.get('serverUrl', '')) return this.simpanSambungan(); const s = await IDB.kv('sambungan'); if (s && s.u) { LS.set('serverUrl', s.u); LS.set('syncKey', s.k); LS.set('lastPull', 0); LS.set('rev', 0); } },
+  async putuskan() { await IDB.del('kv', 'sambungan'); LS.set('serverUrl', ''); LS.set('syncKey', ''); LS.set('lastPull', 0); LS.set('rev', 0); LS.set('dbSrv', {}); },
   device() { let d = LS.get('device', null); if (!d) { d = 'DEV-' + rnd4() + rnd4(); LS.set('device', d); } return d; },
   async call(body, ms = 45000) {
     const u = this.url(); if (!u) throw new Error('URL server sinkron belum diatur (Pengaturan).');
@@ -661,6 +646,7 @@ const SYNC = {
       const akhir = (e.history || [])[(e.history || []).length - 1];
       if (!me || pertama || e.deleted || (akhir && akhir.by === me.username)) continue;
       const ubah = !cur || cur.status !== e.status;
+      if (e.sim) continue;
       if (role === 'pengawas' && (sel === 'SEMUA' || e.ulp === sel)) { if (!cur && e.status === ST.BARU) kabar.push(`Laporan baru: ${e.noTiket} · ${e.nama}`); else if (cur && ubah) kabar.push(`${e.noTiket}: ${e.status}`); }
       if (role === 'harmet' && e.assignedTo === me.username && (!cur || cur.assignedTo !== me.username)) kabar.push(`Tugas baru: ${e.noTiket} · ${e.nama}`);
       if (role === 'yantek' && e.createdBy === me.username && cur && ubah) kabar.push(`${e.noTiket}: ${e.status}`);
@@ -670,7 +656,7 @@ const SYNC = {
     for (const m of r.coords || []) { const cur = await IDB.get('coords', m.idpel); if (!cur || (m.at || 0) > (cur.at || 0)) await IDB.put('coords', m); }
     return kabar;
   },
-  async pullUsers() { if (!NET.online() || !this.url()) return; try { const r = await this.call({ action: 'users' }, 8000); DBS.set(r.db); for (const u of r.users || []) { const cur = await IDB.get('users', u.username); if (!cur || (u.updatedAt || 0) > (cur.updatedAt || 0)) await IDB.put('users', u); } } catch (e) { } }
+  async pullUsers(ms = 8000) { if (!NET.online() || !this.url()) return null; try { const r = await this.call({ action: 'users' }, ms); DBS.set(r.db); for (const u of r.users || []) { const cur = await IDB.get('users', u.username); if (!cur || (u.updatedAt || 0) > (cur.updatedAt || 0)) await IDB.put('users', u); } return true; } catch (e) { return false; } }
 };
 /* pantau tiap 20 dtk saat aplikasi terlihat, 60 dtk di latar; server versi lama: sinkron penuh tiap 90 dtk */
 setInterval(() => { const t = Date.now(), jeda = SYNC.lama ? 90e3 : document.hidden ? 60e3 : 20e3; if (t - (SYNC._cek || 0) < jeda - 500) return; SYNC._cek = t; if (SYNC.lama) { if (AUTH.me && NET.online() && SYNC.url() && LS.get('autoSync', true)) SYNC.run(true); } else SYNC.cek(); }, 5000);

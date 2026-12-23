@@ -178,7 +178,7 @@ public class MainActivity extends Activity {
                 }
             } catch (Exception e) { toast("Gagal menyimpan: " + e.getMessage()); return ""; }
         }
-        @JavascriptInterface public String version() { return "2.5.0"; }
+        @JavascriptInterface public String version() { return "2.5.1"; }
     }
     void openFile(Uri u, String mime) {
         try { Intent i = new Intent(Intent.ACTION_VIEW); i.setDataAndType(u, mime); i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION); startActivity(Intent.createChooser(i, "Buka file")); } catch (Exception e) { }
