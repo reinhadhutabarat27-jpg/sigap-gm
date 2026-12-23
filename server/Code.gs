@@ -210,7 +210,7 @@ function sync_(req) {
       'https://www.google.com/maps/search/?api=1&query=' + e.lat + ',' + e.lon, e.assignedName || '', e.status, d_(e.selesaiAt), e.h_catatan || '', e.deleted ? 'YA' : '', e.sim ? 'YA' : ''];
   }, gabung_);
   upsert_('USERS', req.users, function (u) { return u.username; }, function (u) { return [u.username, u.nama, u.role, u.ulp, u.active ? 'YA' : 'TIDAK']; });
-  if (req.users && req.users.length) PropertiesService.getScriptProperties().setProperty('UREV', String(Date.now()));
+  if (req.users && req.users.length) { var pp = PropertiesService.getScriptProperties(); pp.setProperty('UREV', String(Math.max(Date.now(), Number(pp.getProperty('UREV') || 0) + 1))); } // selalu naik: cache akun lama tidak terpakai lagi
   upsert_('MANUAL', (req.manual || []).map(function (m) { m.updatedAt = m.updatedAt || m.at; return m; }), function (m) { return m.idpel; }, function (m) { return ["'" + m.idpel, "'" + (m.nokwh || ''), m.nama, m.alamat, m.ulp]; });
   upsert_('KOORDINAT', (req.coords || []).map(function (c) { c.updatedAt = c.updatedAt || c.at; return c; }), function (c) { return c.idpel; }, function (c) { return ["'" + c.idpel, c.lat, c.lon, c.acc, c.by]; });
   // tiket yang baru dikirim selalu dikembalikan, jadi perangkat memegang hasil gabungan yang sama dengan server
@@ -238,7 +238,9 @@ function getPhoto_(id) {
 /** Jalankan sekali dari editor: membuat Spreadsheet, folder Drive, dan kunci sinkron acak. */
 function setup() {
   ss_(); photoFolder_(); if (!PropertiesService.getScriptProperties().getProperty('SYNC_KEY')) gantiKunci(); else tulisKode_();
-  Logger.log('Setup selesai. Database dan folder SIGAP-GM siap di Google Drive.');
+  var p = PropertiesService.getScriptProperties(), url = p.getProperty('URL');
+  Logger.log('Setup selesai. Database "SIGAP-GM Database" dan folder SIGAP-GM siap di Google Drive: ' + ss_().getUrl());
+  Logger.log(url ? 'Alamat server (aman dibagikan ke petugas): ' + url : 'LANGKAH BERIKUTNYA: Terapkan → Penerapan baru → Aplikasi web (Jalankan sebagai: Saya · Akses: Siapa saja), lalu buka alamat /exec sekali di browser. Setelah itu jalankan "setup" lagi untuk melihat alamatnya di sini.');
 }
 function gantiKunci() {
   PropertiesService.getScriptProperties().setProperty('SYNC_KEY', (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '').slice(0, 40));
@@ -250,7 +252,8 @@ function tulisKode_() {
   var isi = 'KODE SAMBUNGAN SIGAP-GM (RAHASIA)\n\n1. BROWSER HP/LAPTOP: buka tautan ini, server langsung tersambung.\n' + APP_URL + '#sync=' + kode + '\n\n2. APK ANDROID: salin kode ini, tempel di Lainnya > Pengaturan & Sinkron > Kode pengaturan, tekan Terapkan.\n' + kode + '\n\n3. MANUAL (alamat#kunci)\n' + url + '#' + p.getProperty('SYNC_KEY') + '\n\nPemegang kode ini bisa membaca data pelanggan. Berikan hanya kepada petugas.\n';
   tombol_(APP_URL + '#sync=' + kode);
   var id = p.getProperty('KODE_ID');
-  if (id) DriveApp.getFileById(id).setContent(isi); else p.setProperty('KODE_ID', folder_('SIGAP-GM').createFile('KODE SAMBUNGAN (RAHASIA).txt', isi, 'text/plain').getId());
+  var f = null; if (id) try { f = DriveApp.getFileById(id); if (f.isTrashed()) f = null; } catch (e) { f = null; } // berkas terhapus = buat baru, bukan error
+  if (f) f.setContent(isi); else p.setProperty('KODE_ID', folder_('SIGAP-GM').createFile('KODE SAMBUNGAN (RAHASIA).txt', isi, 'text/plain').getId());
 }
 /** Tombol sekali klik di lembar MULAI (spreadsheet ini pribadi milik pemasang). */
 function tombol_(link) {
